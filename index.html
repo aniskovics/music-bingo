@@ -15,7 +15,7 @@
     <h1>Music bingo</h1>
     <nav id="nav">
       <a href="#setup">1 Songs</a>
-      <a href="#print">2 Print</a>
+      <a href="#print">2 Prepare</a>
       <a href="#host">3 Host</a>
     </nav>
   </div>
@@ -28,16 +28,20 @@
   <div class="cols">
     <div>
       <h2>Songs</h2>
-      <p class="hint" id="lockNote" hidden>Cards are printed, so songs, game code and rounds are locked to keep the host screen matching the cards. <button type="button" id="unlock" class="link">Unlock</button></p>
-      <div class="f">
-        <label for="playlist">Spotify playlist</label>
-        <div class="row"><input id="playlist" placeholder="https://open.spotify.com/playlist/…"><button type="button" id="import">Import</button></div>
-        <p class="hint" id="spStatus"></p>
+      <p class="hint" id="lockNote" hidden>Cards are printed or playlists made, so songs, game code and rounds are locked to keep everything matching. <button type="button" id="unlock" class="link">Unlock</button></p>
+      <div class="f" id="fileBox">
+        <span class="label">Import your Spotify playlist</span>
+        <ol class="steps">
+          <li>Open <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a> and log in with Spotify.</li>
+          <li>Click <b>Export</b> next to your playlist. A .csv file downloads.</li>
+          <li><label class="btn inline" for="csvFile">Choose that file</label> or drop it on the song list below.</li>
+        </ol>
+        <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
       </div>
       <div class="f">
         <label for="songs">Songs, one per line</label>
-        <textarea id="songs" spellcheck="false" placeholder="Bohemian Rhapsody - Queen&#10;Billie Jean - Michael Jackson | spotify:track:…"></textarea>
-        <p class="hint">“Title - Artist”, optionally followed by “| Spotify link”. Lines starting with # are ignored.</p>
+        <textarea id="songs" spellcheck="false" placeholder="Bohemian Rhapsody - Queen | spotify:track:…&#10;Billie Jean - Michael Jackson | spotify:track:…"></textarea>
+        <p class="hint">“Title - Artist | Spotify link”. You can edit freely; lines starting with # are ignored.</p>
         <ul id="problems" class="problems"></ul>
       </div>
     </div>
@@ -56,27 +60,43 @@
       <div class="f">
         <label for="seed">Game code</label>
         <div class="row"><input id="seed"><button type="button" id="newSeed">New</button></div>
-        <p class="hint">Songs, game code and rounds decide every card. Keep spare cards above the number of players for late arrivals.</p>
+        <p class="hint">Songs, game code and rounds decide every card and the play order. Keep a few spare cards above the number of players.</p>
       </div>
-      <div class="f">
-        <label for="clientId">Spotify app client ID</label>
+      <details class="f">
+        <summary>Automatic playback (optional, needs a Spotify developer app)</summary>
+        <p class="hint">Not needed for the round playlists. Only if you want the tool to start songs in Spotify itself. Steps in the README.</p>
+        <label for="clientId" class="gap-s">Spotify app client ID</label>
         <div class="row"><input id="clientId" autocomplete="off" spellcheck="false"><button type="button" id="spConnect">Connect</button></div>
-        <p class="hint">One-time setup: see “Spotify setup” in the README. Redirect URI to register: <code id="redirect"></code></p>
-      </div>
+        <p class="hint" id="spStatus"></p>
+        <p class="hint">Redirect URI to register: <code id="redirect"></code></p>
+        <label for="playlist" class="gap-s">Import directly from a playlist link</label>
+        <div class="row"><input id="playlist" placeholder="https://open.spotify.com/playlist/…"><button type="button" id="import">Import</button></div>
+      </details>
     </div>
   </div>
 </section>
 
-<!-- 2 PRINT -->
+<!-- 2 PREPARE -->
 <section id="print" class="view wrap">
   <div class="cols">
     <div>
-      <h2>Print</h2>
+      <h2>1 · Spotify playlists</h2>
+      <p class="hint">One playlist per round, in the exact play order of this tool. In the <b>Spotify desktop app</b>:</p>
+      <ol class="steps">
+        <li>Click <b>Copy links</b> for a round below.</li>
+        <li>In Spotify: <b>+</b> next to Your Library → <b>Create playlist</b>, name it as shown.</li>
+        <li>Click inside the empty playlist and press <b>Cmd+V</b> (Windows: Ctrl+V).</li>
+        <li>Check that Spotify shows the same number of songs.</li>
+      </ol>
+      <div id="links"></div>
+
+      <h2 class="gap">2 · Print</h2>
       <div class="f"><span class="label">Rounds to print</span><div id="printRounds" class="checks"></div></div>
       <div class="btns"><button type="button" class="pri" id="printBtn">Open printable cards</button></div>
-      <p class="hint">Two cards per A4 sheet with a cut line, then a host sheet per round. Printing locks the songs so the cards can't change.</p>
-      <h2 class="gap">Move to the host laptop</h2>
-      <p class="hint">Export the game here, then open this page on the host laptop and import the file.</p>
+      <p class="hint">Two cards per A4 sheet with a cut line, then a host sheet per round. Print at 100% scale, margins None.</p>
+
+      <h2 class="gap">3 · Move to the host laptop</h2>
+      <p class="hint">Export here, then on the host laptop open this page and import the file.</p>
       <div class="btns">
         <button type="button" id="exportBtn">Export game file</button>
         <label class="btn" for="importFile">Import game file</label><input id="importFile" type="file" accept=".json,application/json" hidden>
@@ -89,52 +109,57 @@
   </div>
 </section>
 
-<!-- 3 HOST -->
+<!-- 3 HOST (built for half a screen, next to Spotify) -->
 <section id="host" class="view wrap">
-  <div id="roundTabs" class="tabs"></div>
+  <div class="hostbar">
+    <div id="roundTabs" class="tabs"></div>
+    <p class="hint" id="playlistName"></p>
+  </div>
   <div class="hostgrid">
     <div>
       <div class="now">
-        <p class="label">Now playing <span id="count"></span></p>
-        <p id="nowTitle" class="big">Press Next to start</p>
-        <p id="nowArtist" class="artist"></p>
-        <div class="timer"><div id="timerBar"></div></div>
-        <p id="timerText" class="hint"></p>
-        <div class="btns">
-          <button type="button" class="pri xl" id="nextBtn">Next song</button>
-          <button type="button" id="backBtn">Undo</button>
-          <button type="button" id="skipBtn">Couldn't play</button>
-          <button type="button" id="pauseBtn">Pause</button>
+        <div class="pos"><span id="posNo">–</span><small id="posOf"></small></div>
+        <div class="nowtext">
+          <p class="label">Now playing</p>
+          <p id="nowTitle" class="big">Press Next to start</p>
+          <p id="nowArtist" class="artist"></p>
         </div>
-        <p class="hint">Keys: Space or → next · ← undo</p>
-        <p id="spMsg" class="warn" hidden></p>
       </div>
-      <p class="label gap">Up next</p>
-      <p id="upNext" class="next"></p>
-      <div class="f">
-        <label for="pick">Play a specific song instead</label>
-        <div class="row"><input id="pick" list="pickList" placeholder="Start typing a title"><button type="button" id="pickBtn">Play</button></div>
-        <datalist id="pickList"></datalist>
+      <div class="timer"><div id="timerBar"></div></div>
+      <p id="timerText" class="hint"></p>
+      <div class="btns">
+        <button type="button" class="pri xl" id="nextBtn">Next song</button>
+        <button type="button" id="backBtn">Undo</button>
+        <button type="button" id="skipBtn">Couldn't play</button>
+        <button type="button" id="pauseBtn" hidden>Pause</button>
       </div>
-      <details class="gap"><summary>Played so far</summary><ol id="playedList" class="played"></ol></details>
+      <p class="hint" id="keysHint">Spotify: next-track key ⏭ · this tool: Space or → (← undo). Keep this window active so Space doesn't pause Spotify.</p>
+      <p id="spMsg" class="warn" hidden></p>
+      <p class="upnext"><span class="label">Up next</span> <span id="upNext"></span></p>
     </div>
     <div class="side">
-      <p class="label">Winners</p>
-      <p id="winCount" class="stat"></p>
+      <div class="winhead"><p class="label">Winners</p><p id="winCount" class="stat"></p></div>
       <p id="ended" class="ended" hidden></p>
       <div id="winners"></div>
-      <p class="label gap">Cards with a line</p>
+      <p class="label gap-s">Cards with a line</p>
       <div id="candidates"></div>
-      <div class="f gap">
+      <div class="f gap-s">
         <label for="checkNo">Check a card number</label>
         <input id="checkNo" type="number" min="1" inputmode="numeric" placeholder="e.g. 7">
         <div id="checkOut"></div>
       </div>
-      <div class="f">
-        <label for="playersIn">Players with cards</label>
+      <details class="f">
+        <summary>More: players, other song, played list</summary>
+        <label for="playersIn" class="gap-s">Players with cards</label>
         <input id="playersIn" type="number" min="1" inputmode="numeric">
         <p class="hint">Cards 1 to this number are watched for lines. Raise it when you hand out a spare.</p>
-      </div>
+        <label for="pick" class="gap-s">Play a different song (out of order)</label>
+        <div class="row"><input id="pick" list="pickList" placeholder="Start typing a title"><button type="button" id="pickBtn">Play</button></div>
+        <datalist id="pickList"></datalist>
+        <p class="hint">Only if you play it in Spotify too: the playlist order and the tool's order will then differ.</p>
+        <p class="label gap-s">Played so far</p>
+        <ol id="playedList" class="played"></ol>
+      </details>
     </div>
   </div>
 </section>

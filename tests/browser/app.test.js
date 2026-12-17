@@ -29,6 +29,7 @@ async function fresh(width = 1280, height = 900, mobile = false) {
   page.errors.length = 0;
 }
 const click = id => page.eval(id => document.getElementById(id).click(), id);
+const played = () => page.eval(async () => { const C = await import('/src/core.js'); return C.status(C.loadFrom(localStorage)).played.length; });
 const text = id => page.eval(id => document.getElementById(id).textContent, id);
 const go = async hash => { await page.eval(h => { location.hash = h; }, hash); await new Promise(r => setTimeout(r, 50)); };
 
@@ -58,16 +59,19 @@ test('Next plays songs in order; Undo and Couldn\'t play work; keys work', async
   await fresh();
   await go('#host');
   assert.equal(await text('nowTitle'), 'Press Next to start');
-  const upNext = await page.eval(() => document.getElementById('upNext').firstChild.textContent.trim());
+  const upNext = await page.eval(() => document.getElementById('upNext').querySelector('.t').textContent.trim());
   await click('nextBtn');
   assert.equal(await text('nowTitle'), upNext);
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
-  assert.match(await text('count'), /song 2 of/);
+  assert.equal(await played(), 2);
+  assert.equal(await text('posNo'), '2');
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
-  assert.match(await text('count'), /song 1 of/);
+  assert.equal(await played(), 1);
+  assert.equal(await text('posNo'), '1');
   await click('skipBtn');
-  assert.match(await text('count'), /song 0 of/);
+  assert.equal(await played(), 0);
+  assert.equal(await text('posNo'), '–');
   assert.equal(await text('nowTitle'), '—');
   assert.deepEqual(page.errors, []);
 });
@@ -103,7 +107,8 @@ test('progress survives a reload and a browser restart of the page', async () =>
   const before = await text('nowTitle');
   await page.goto(server.url + '/index.html#host');
   assert.equal(await text('nowTitle'), before);
-  assert.match(await text('count'), /song 4 of/);
+  assert.equal(await played(), 4);
+  assert.equal(await text('posNo'), '4');
 });
 
 test('printing locks songs, game code and rounds', async () => {
@@ -130,7 +135,7 @@ test('a game exported on one laptop imports on another with identical cards and 
     const input = document.getElementById('importFile'); input.files = dt.files; input.dispatchEvent(new Event('change'));
   }, exported);
   await page.until(() => location.hash === '#host');
-  assert.match(await text('count'), /song 6 of/);
+  assert.equal(await text('posNo'), '6');
   const after = await page.eval(async () => { const C = await import('/src/core.js'); return C.cardsFor(C.loadFrom(localStorage), 0)[6]; });
   assert.deepEqual(after, card7);
 });
@@ -151,4 +156,82 @@ test('no script errors on any view', async () => {
   await fresh();
   for (const v of ['#setup', '#print', '#host']) await go(v);
   assert.deepEqual(page.errors, []);
+});
+
+/* ---- Round playlists: file import, copy links, half-screen host ---- */
+
+// An Exportify-style file made from the fixture songs, with made-up Spotify IDs.
+const exportCsv = () => 'Track URI,Track Name,Artist Name(s)\n' + songsText.split('\n').filter(l => l && !l.startsWith('#'))
+  .map((l, i) => { const [t, a] = l.split(' - '); return `spotify:track:${String(i).padStart(22, 'k')},"${t.replace(/"/g, '""')}","${(a ?? '').replace(/"/g, '""')}"`; }).join('\n');
+
+async function dropFile(id, name, content) {
+  await page.eval((id, name, content) => {
+    const dt = new DataTransfer(); dt.items.add(new File([content], name, { type: 'text/csv' }));
+    const input = document.getElementById(id); input.files = dt.files; input.dispatchEvent(new Event('change'));
+  }, id, name, content);
+}
+
+test('an Exportify file fills the song list with linked songs', async () => {
+  await fresh();
+  await page.eval(() => { const t = document.getElementById('songs'); t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); });
+  await dropFile('csvFile', 'playlist.csv', exportCsv());
+  await page.until(() => /83songs/.test(document.getElementById('summary').textContent));
+  assert.match(await text('summary'), /100%linked to Spotify/);
+  assert.match(await text('toast'), /Imported 83 songs/);
+});
+
+test('a wrong file is refused with a message and the list is kept', async () => {
+  await fresh();
+  await dropFile('csvFile', 'contacts.csv', 'name,email\nAnna,a@b.c');
+  await page.until(() => !document.getElementById('toast').hidden);
+  assert.match(await text('toast'), /no song title column/);
+  assert.match(await text('summary'), /83songs/);
+});
+
+test('copy links puts each round in play order on the clipboard and locks the game', async () => {
+  await fresh();
+  await dropFile('csvFile', 'playlist.csv', exportCsv());
+  await page.until(() => /100%/.test(document.getElementById('summary').textContent));
+  await go('#print');
+  await page.eval(() => { window.copied = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied.push(t); } }, configurable: true }); });
+  await page.eval(() => document.querySelector('[data-copy="1"]').click());
+  await page.until(() => window.copied.length === 1);
+  const r = await page.eval(async () => {
+    const C = await import('/src/core.js'), s = C.loadFrom(localStorage);
+    const want = C.orderFor(s, 1).map(i => 'https://open.spotify.com/track/' + C.derive(s).songs[i].uri.split(':')[2]);
+    return { got: window.copied[0].split('\n'), want, locked: s.locked, label: document.querySelector('[data-copy="1"]').textContent };
+  });
+  assert.deepEqual(r.got, r.want);
+  assert.equal(r.locked, true);
+  assert.equal(r.label, 'Copied ✓');
+});
+
+test('songs without a Spotify link are flagged on the playlist step', async () => {
+  await fresh(); // fixture typed in by hand: no links at all
+  await go('#print');
+  assert.match(await text('links'), /without a Spotify link/);
+});
+
+test('on half a laptop screen the host view fits: number, song, Next and winners without scrolling sideways', async () => {
+  await fresh(720, 820);
+  await go('#host');
+  for (let i = 0; i < 3; i++) await click('nextBtn');
+  const r = await page.eval(() => {
+    const vis = id => { const b = document.getElementById(id).getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; };
+    return { pos: vis('posNo'), title: vis('nowTitle'), next: vis('nextBtn'), winners: vis('winCount'), wide: document.documentElement.scrollWidth > innerWidth };
+  });
+  assert.deepEqual(r, { pos: true, title: true, next: true, winners: true, wide: false });
+});
+
+test('the song number matches the playlist position, also after a song that could not play', async () => {
+  await fresh(720, 820);
+  await go('#host');
+  await click('nextBtn'); await click('nextBtn');
+  assert.equal(await text('posNo'), '2');
+  await click('skipBtn');
+  assert.equal(await text('posNo'), '–');
+  assert.match(await text('upNext'), /^#3 /);
+  await click('nextBtn');
+  assert.equal(await text('posNo'), '3');
+  assert.match(await text('playlistName'), /Bingo Round 1/);
 });

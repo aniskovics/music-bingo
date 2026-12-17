@@ -50,6 +50,8 @@ function twice(btn, label, fn) {
 
 const songs = () => C.derive(state).songs;
 const roundLabel = r => roundName(r, state.rounds);
+const copied = new Set();
+const playlistTitle = r => `Bingo Round ${r + 1}`;
 
 /* ---------- routing ---------- */
 
@@ -67,7 +69,8 @@ function renderSetup() {
   const d = C.derive(state);
   const lock = state.locked;
   $('lockNote').hidden = !lock;
-  for (const id of ['songs', 'seed', 'rounds', 'import', 'newSeed', 'playlist']) $(id).disabled = lock;
+  for (const id of ['songs', 'seed', 'rounds', 'import', 'newSeed', 'playlist', 'csvFile']) $(id).disabled = lock;
+  $('fileBox').hidden = lock;
   if (document.activeElement !== $('songs')) $('songs').value = state.songsText;
   for (const [id, key] of [['seed', 'seed'], ['rounds', 'rounds'], ['prizes', 'prizes'], ['players', 'players'], ['cards', 'cardsPerRound'], ['playlist', 'playlist'], ['clientId', 'clientId']]) {
     if (document.activeElement !== $(id)) $(id).value = state[key];
@@ -106,6 +109,22 @@ $('newSeed').addEventListener('click', () => {
 });
 $('unlock').addEventListener('click', e => twice(e.target, 'Click again: printed cards will stop matching if you change songs', () => commit({ type: 'unlock' })));
 
+async function importFile(file) {
+  if (!file) return;
+  if (state.locked) { toast(ERRORS.locked); return; }
+  const r = C.songsFromExport(await file.text());
+  if (r.error) { toast(r.error); return; }
+  if (!r.count) { toast('No songs found in that file.'); return; }
+  commit({ type: 'setup', patch: { songsText: r.text } });
+  toast(`Imported ${r.count} songs${r.skipped.length ? ` (${r.skipped.length} rows skipped: podcasts, local files or empty)` : ''}.`);
+}
+$('csvFile').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
+for (const el of [$('songs'), $('fileBox')]) {
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drop'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drop'));
+  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drop'); importFile(e.dataTransfer.files[0]); });
+}
+
 $('spConnect').addEventListener('click', () => {
   if (S.connected()) { S.logout(); renderSetup(); return; }
   const id = $('clientId').value.trim();
@@ -139,10 +158,27 @@ function renderPrint() {
   boxes.innerHTML = [...Array(state.rounds)].map((_, r) =>
     `<label><input type="checkbox" value="${r}" ${checked.size ? (checked.has(r) ? 'checked' : '') : 'checked'}> ${esc(roundLabel(r))}</label>`).join('');
   $('printBtn').disabled = !!d.error;
+  $('links').innerHTML = d.error ? '' : [...Array(state.rounds)].map((_, r) => {
+    const l = C.roundLinks(state, r);
+    const warn = l.missing.length ? ` · <b>${l.missing.length} without a Spotify link</b> (${esc(l.missing.slice(0, 3).map(m => m.title).join(', '))}${l.missing.length > 3 ? '…' : ''}): add links on the Songs page` : '';
+    return `<div class="linkrow"><div><b>${esc(playlistTitle(r))}</b><span>${l.count} songs${warn}</span></div><button type="button" data-copy="${r}">${copied.has(`${state.seed}|${r}`) ? 'Copied ✓' : 'Copy links'}</button></div>`;
+  }).join('');
   if (d.error) { $('previews').innerHTML = `<p class="warn">${esc(d.error)}</p>`; return; }
   $('previews').innerHTML = [...Array(state.rounds)].map((_, r) => cardHTML(C.cardsFor(state, r)[0], d.songs, { round: r + 1, number: 1 })).join('');
   fitCells($('previews'), MIN_PX);
 }
+
+$('links').addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  const r = +b.dataset.copy, l = C.roundLinks(state, r);
+  try {
+    await navigator.clipboard.writeText(l.text);
+    copied.add(`${state.seed}|${r}`); b.textContent = 'Copied ✓';
+    toast(`${l.count} links copied. Paste them into the Spotify playlist “${playlistTitle(r)}”.`);
+    if (!state.locked) commit({ type: 'lock' });
+  } catch { toast('Copying was blocked by the browser. Try again, or use Chrome.'); }
+});
 
 $('printBtn').addEventListener('click', () => {
   const rounds = [...$('printRounds').querySelectorAll('input:checked')].map(i => +i.value);
@@ -187,10 +223,13 @@ function renderHost() {
   if (d.error) { $('nowTitle').textContent = 'Set up songs first'; $('nowArtist').textContent = d.error; return; }
   const st = C.status(state), list = songs();
   const now = st.now !== null ? list[st.now] : null;
-  $('count').innerHTML = `<span>· song ${st.played.length} of ${st.order.length}</span>`;
+  const pos = i => st.order.indexOf(i) + 1;
+  $('posNo').textContent = now ? pos(st.now) : '–';
+  $('posOf').textContent = `of ${st.order.length}`;
+  $('playlistName').textContent = `Spotify: play “${playlistTitle(state.current)}”, shuffle off`;
   $('nowTitle').textContent = now ? now.title : state.play[state.current].played.length ? '—' : 'Press Next to start';
   $('nowArtist').textContent = now ? now.artist : '';
-  $('upNext').innerHTML = st.upNext !== null ? `${esc(list[st.upNext].title)} <span>${esc(list[st.upNext].artist)}</span>` : 'End of this round';
+  $('upNext').innerHTML = st.upNext !== null ? `<b>#${pos(st.upNext)}</b> <span class="t">${esc(list[st.upNext].title)}</span> <span>${esc(list[st.upNext].artist)}</span>` : 'End of this round';
   $('nextBtn').disabled = st.upNext === null;
   $('backBtn').disabled = !state.play[state.current].played.length;
   $('skipBtn').disabled = st.now === null;

@@ -336,3 +336,65 @@ export function loadFrom(storage) {
     return r.ok ? r.state : null;
   } catch { return null; }
 }
+
+/* ---------- Song files (Exportify and similar) ---------- */
+
+export function parseCsv(text) {
+  const rows = [], s = String(text ?? '').replace(/^﻿/, '');
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c === '"' && s[i + 1] === '"') { field += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += c;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+const COLUMNS = {
+  uri: /^(track uri|spotify uri|uri|spotify id|track id|spotify url|spotify link|url|link|id|spotify - id)$/,
+  title: /^(track name|track title|song name|song title|name|title|song|track)$/,
+  artist: /^(artist name\(s\)|artist names?|artist\(s\)|artists?)$/,
+};
+
+// A playlist export (CSV) -> song list text ("Title - Artist | spotify:track:…"), in file order.
+export function songsFromExport(text) {
+  const rows = parseCsv(text).filter((r, i) => i === 0 || r.length > 1 || r[0] !== '');
+  if (!rows.length || !rows[0].some(c => c.trim())) return { error: 'The file is empty.' };
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const col = Object.fromEntries(Object.entries(COLUMNS).map(([k, re]) => [k, head.findIndex(h => re.test(h))]));
+  if (col.title === -1 || (col.artist === -1 && col.uri === -1)) return { error: 'This file has no song title column. Export the playlist with Exportify and try again.' };
+  const lines = [], skipped = [];
+  rows.slice(1).forEach((r, i) => {
+    const row = i + 2, cell = k => (col[k] === -1 ? '' : (r[col[k]] ?? '').trim());
+    if (!r.some(c => c.trim())) { skipped.push({ row, reason: 'empty' }); return; }
+    let uri = '';
+    if (cell('uri')) {
+      uri = trackUri(cell('uri')) ?? (/^[A-Za-z0-9]{22}$/.test(cell('uri')) ? `spotify:track:${cell('uri')}` : '');
+      if (!uri) { skipped.push({ row, reason: 'not-a-song' }); return; }
+    }
+    const title = cleanTrackTitle(cell('title')).replace(/\|/g, '/');
+    if (!title) { skipped.push({ row, reason: 'empty' }); return; }
+    const artist = cell('artist').replace(/\|/g, '/').replace(/\s*,\s*/g, ', ');
+    lines.push(`${title}${artist ? ` - ${artist}` : ''}${uri ? ` | ${uri}` : ''}`);
+  });
+  return { text: lines.join('\n'), count: lines.length, skipped };
+}
+
+// The round's songs as web links in play order, ready to paste into a Spotify playlist.
+export function roundLinks(s, r) {
+  const songs = derive(s).songs, links = [], missing = [];
+  for (const i of orderFor(s, r)) {
+    const id = songs[i].uri.split(':')[2];
+    if (id) links.push(`https://open.spotify.com/track/${id}`); else missing.push(songs[i]);
+  }
+  return { text: links.join('\n'), count: links.length, missing };
+}

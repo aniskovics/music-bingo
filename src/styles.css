@@ -60,28 +60,47 @@ button:hover:not(:disabled),.btn:hover{text-decoration:underline;text-underline-
 .cell.hit{background:var(--ink);color:var(--bg)}
 .cell.won{box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 5px var(--ink)}
 
-/* host */
-.tabs{display:flex;gap:0;border-bottom:2px solid var(--ink);margin-bottom:24px;flex-wrap:wrap}
-.tabs button{border:0;border-bottom:4px solid transparent;margin-bottom:-2px}
+/* host: one column for half a screen next to Spotify; two columns on a full wide screen */
+.hostbar{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--ink);margin-bottom:18px}
+.tabs{display:flex;flex-wrap:wrap}
+.tabs button{border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding-inline:12px}
 .tabs button[aria-pressed=true]{border-bottom-color:var(--ink)}
-.hostgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:clamp(24px,4vw,56px);align-items:start}
-@media(max-width:860px){.hostgrid{grid-template-columns:minmax(0,1fr)}}
-.now{border-top:2px solid var(--ink);padding-top:14px}
-.big{font-size:clamp(32px,5vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
-.artist{font-size:22px;color:var(--mute);min-height:1.5em;margin-top:4px}
-.timer{height:8px;border:1px solid var(--ink);margin-top:18px}
+.hostbar .hint{margin:0 0 8px}
+.hostgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;max-width:760px}
+@media(min-width:1100px){.hostgrid{grid-template-columns:minmax(0,1fr) minmax(0,380px);max-width:none}}
+.now{display:flex;gap:18px;align-items:flex-start}
+.pos{flex:none;min-width:84px;border:2px solid var(--ink);text-align:center;padding:8px 6px;line-height:1}
+.pos span{display:block;font-size:44px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pos small{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.nowtext .label{margin-bottom:2px}
+.big{font-size:clamp(28px,4.2vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.artist{font-size:20px;color:var(--mute);min-height:1.4em;margin-top:4px}
+.timer{height:8px;border:1px solid var(--ink);margin-top:16px}
 #timerBar{height:100%;background:var(--ink);width:0}
-.next{font-size:20px;font-weight:700}
-.next span{font-weight:500;color:var(--mute)}
-.played{margin:8px 0 0;padding-left:28px;font-size:14px;columns:2 220px}
+.upnext{margin-top:14px;font-size:17px;border-top:1px solid var(--hair);padding-top:10px}
+.upnext .label{display:inline;margin-right:8px}
+.upnext b{font-variant-numeric:tabular-nums}
+.upnext span:not(.t){color:var(--mute)}
+.played{margin:6px 0 0;padding-left:28px;font-size:14px;columns:2 200px}
 .played li.skip{text-decoration:line-through;color:var(--mute)}
-.side{border-top:2px solid var(--ink);padding-top:14px}
-.stat{font-size:48px;font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.ended{font-size:18px;font-weight:800;background:var(--ink);color:var(--bg);padding:10px 12px;margin-top:10px}
-.item{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--hair);padding:6px 0}
+.side{border-top:2px solid var(--ink);padding-top:12px}
+.winhead{display:flex;justify-content:space-between;align-items:baseline}
+.stat{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ended{font-size:17px;font-weight:800;background:var(--ink);color:var(--bg);padding:10px 12px;margin-top:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--hair);padding:5px 0}
 .item b{font-size:18px}
 .item span{color:var(--mute);font-size:14px}
 .item.bad b{text-decoration:line-through}
 .item.new{background:#f0f0f0}
 #checkOut .card{margin-top:12px}
 #checkOut p{font-weight:800;font-size:20px;margin-top:12px}
+.gap-s{margin-top:16px}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.steps{margin:6px 0 12px;padding-left:22px}
+.steps li{margin:4px 0}
+.btn.inline{min-height:36px;padding:4px 12px;font-size:14px}
+.linkrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--hair);padding:10px 0}
+.linkrow b{display:block}
+.linkrow span{color:var(--mute);font-size:14px}
+.drop{outline:3px dashed var(--ink);outline-offset:-3px}
+[hidden]{display:none !important}
