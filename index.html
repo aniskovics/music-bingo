@@ -25,16 +25,17 @@
 <main>
 <!-- 1 SONGS -->
 <section id="setup" class="view wrap narrow">
-  <p class="lock" id="lockNote" hidden>Locked: cards are printed or playlists made, so songs, rounds and game code stay as they are. <button type="button" id="unlock" class="link">Unlock</button></p>
+  <p class="intro" id="intro">Turn a Spotify playlist into printed bingo cards, then host the game next to Spotify. Three steps: <b>Songs</b>, <b>Prepare</b>, <b>Host</b>. Everything is saved in this browser, so prepare and host on the same laptop.</p>
+  <p class="lock" id="lockNote" hidden>Songs and rounds are now fixed, because cards are printed or playlists made. <button type="button" id="unlock" class="link">Change anyway</button></p>
 
   <div class="step">
-    <h2>Playlist</h2>
+    <h2>Your playlist</h2>
     <div id="fileBox" class="drop-zone">
-      <p class="big-s" id="dropTitle">Drop your Exportify file here</p>
+      <p class="big-s" id="dropTitle">Get the songs from your Spotify playlist</p>
       <ol class="steps">
-        <li>Open <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a> and log in with Spotify.</li>
-        <li>Click <b>Export</b> next to the playlist. A .csv file downloads.</li>
-        <li>Drop it here, or <label class="btn inline" for="csvFile">choose the file</label></li>
+        <li>Open <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a> (free) and log in with Spotify.</li>
+        <li>Click <b>Export</b> next to your playlist. A file downloads.</li>
+        <li>Drop that file on this page, or <label class="btn inline" for="csvFile">choose the file</label></li>
       </ol>
       <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
     </div>
@@ -54,26 +55,22 @@
   </div>
 
   <div class="step">
-    <h2>Players and cards</h2>
-    <div class="three">
+    <h2>Players</h2>
+    <div class="two">
       <div><label for="players">Players</label><input id="players" type="number" min="1" max="500" inputmode="numeric"></div>
-      <div><label for="cards">Cards per round</label><input id="cards" type="number" min="1" max="500" inputmode="numeric"></div>
       <div><label for="prizes">Winners per round</label><input id="prizes" type="number" min="1" max="20" inputmode="numeric"></div>
     </div>
-    <p class="hint">Print a few spare cards for late arrivals. A round ends when this many players have a line.</p>
+    <p class="hint" id="cardsNote"></p>
   </div>
 
   <details class="step">
-    <summary>Advanced: song list and game code</summary>
+    <summary>Fix a song title</summary>
     <label for="songs" class="gap-s">Songs, one per line</label>
     <textarea id="songs" spellcheck="false" placeholder="Bohemian Rhapsody - Queen | spotify:track:…"></textarea>
-    <p class="hint">“Title - Artist | Spotify link”. Edit titles here if one reads badly on the cards; lines starting with # are left out.</p>
-    <label for="seed" class="gap-s">Game code</label>
-    <div class="row"><input id="seed"><button type="button" id="newSeed">New</button></div>
-    <p class="hint">Songs, rounds and game code decide every card and the play order. The same three always give the same cards.</p>
+    <p class="hint">Change a title if it reads badly on the cards. Keep the part after “|”: it links the song to Spotify.</p>
   </details>
 
-  <div class="foot"><a class="btn pri" href="#print">Next: prepare →</a></div>
+  <div class="foot"><a class="btn pri" href="#print">Next: Prepare →</a></div>
 </section>
 
 <!-- 2 PREPARE -->
@@ -82,7 +79,7 @@
 
   <div class="step" id="stepLists">
     <div class="stephead"><h2>1 · Spotify playlists</h2><span class="tag" id="tagLists"></span></div>
-    <p class="hint">In the <b>Spotify desktop app</b>, one playlist per round:</p>
+    <p class="hint">One playlist per round, in the <b>Spotify app on this computer</b> (the website can't paste songs):</p>
     <ol class="steps">
       <li>Click <b>Copy</b> below.</li>
       <li>In Spotify: <b>+</b> → <b>Create playlist</b>, name it as shown.</li>
@@ -96,15 +93,15 @@
     <div class="stephead"><h2>2 · Print and cut</h2><span class="tag" id="tagPrint"></span></div>
     <div id="printRounds" class="checks"></div>
     <div class="btns"><button type="button" class="pri" id="printBtn">Open printable cards</button></div>
-    <p class="hint">A4, scale 100%, margins None. Two cards per sheet: cut once along the dashed line. Each round ends with a host sheet listing the songs in order, as a paper backup.</p>
+    <p class="hint">In the print window choose A4, scale 100%, margins None. Two cards per sheet: cut once along the dashed line. Each round ends with a list of its songs, as a paper backup.</p>
   </div>
 
   <div class="step" id="stepMove">
-    <div class="stephead"><h2>3 · Move to the host laptop</h2><span class="tag" id="tagMove"></span></div>
-    <p class="hint">Export here, send the file over (email, USB, AirDrop), then on the host laptop open this page, come to this step and import it. The Spotify playlists are already in your account.</p>
+    <div class="stephead"><h2>3 · Backup</h2><span class="tag" id="tagMove"></span></div>
+    <p class="hint">Optional. Save a backup file in case this browser is cleared, or to host from another laptop: open this site there and load the file.</p>
     <div class="btns">
-      <button type="button" id="exportBtn">Export game file</button>
-      <label class="btn" for="importFile">Import game file</label><input id="importFile" type="file" accept=".json,application/json" hidden>
+      <button type="button" id="exportBtn">Save backup</button>
+      <label class="btn" for="importFile">Load backup</label><input id="importFile" type="file" accept=".json,application/json" hidden>
     </div>
   </div>
 

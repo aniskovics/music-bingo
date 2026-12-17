@@ -17,7 +17,7 @@ Live until 27 December 2026 at **https://aniskovics.github.io/music-bingo/**. Af
 1. **Songs:** on https://exportify.app, log in with Spotify and click Export next to the playlist. Drop the downloaded .csv on the Songs page, then choose the number of rounds.
 2. **Playlists:** the Prepare page is a checklist that remembers what's done. Click **Copy** for Round 1. In the Spotify desktop app, create a playlist "Bingo Round 1", click inside it and press Cmd+V (Windows: Ctrl+V). Check the song count matches and tick **In Spotify**. Repeat for each round.
 3. **Print:** open the printable cards and print at A4, 100% scale, margins None. Cut each sheet once along the dashed line. 25 cards per round: 22 players plus 3 spares.
-4. **Export game file**, and carry it to the host laptop (email, USB stick, AirDrop). On the host laptop, open the link and use Prepare → Import game file. The playlists are in your Spotify account already.
+4. **Host on the same laptop** you prepared on: everything is saved in its browser. To use another laptop, click **Save backup** on the Prepare page, open the site there and click **Load backup**.
 
 ## On the night
 

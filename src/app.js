@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const MIN_PX = 9;
 
 const ERRORS = {
-  locked: 'Locked because cards are printed or playlists made. Unlock first if you really need to change it (they will no longer match).',
+  locked: 'Songs and rounds are fixed because cards are printed or playlists made. To change them, use “Change anyway” on the Songs page, then print and make the playlists again.',
   'fewer-cards-than-players': 'Cards per round must be at least the number of players.',
   'no-line': 'That card has no line with the songs played so far.',
   'no-such-card': 'There is no card with that number.',
@@ -33,7 +33,7 @@ function commit(action) {
   const r = C.reduce(state, action);
   if (r.error) { toast(ERRORS[r.error] ?? r.error); return false; }
   state = r.state;
-  if (!C.saveTo(localStorage, state)) toast('This browser is not saving progress. Export the game file as a backup.');
+  if (!C.saveTo(localStorage, state)) toast('This browser is not saving progress. Save a backup on the Prepare page.');
   render();
   return true;
 }
@@ -93,12 +93,14 @@ function renderSetup() {
   const d = C.derive(state);
   const lock = state.locked;
   $('lockNote').hidden = !lock;
-  for (const id of ['songs', 'seed', 'newSeed', 'csvFile']) $(id).disabled = lock;
+  for (const id of ['songs', 'csvFile']) $(id).disabled = lock;
+  $('intro').hidden = d.songs.length > 0;
   $('fileBox').hidden = lock;
   $('fileBox').classList.toggle('has', d.songs.length > 0);
-  $('dropTitle').textContent = d.songs.length ? 'Playlist updated? Drop the new export here' : 'Drop your Exportify file here';
+  $('dropTitle').textContent = d.songs.length ? 'Playlist changed? Export it again and drop the new file here' : 'Get the songs from your Spotify playlist';
   if (document.activeElement !== $('songs')) $('songs').value = state.songsText;
-  for (const [id, key] of [['seed', 'seed'], ['prizes', 'prizes'], ['players', 'players'], ['cards', 'cardsPerRound'], ['clip', 'clipSeconds'], ['roundMin', 'roundMinutes']]) {
+  $('cardsNote').textContent = `${state.cardsPerRound} cards per round are printed: one per player plus spares for late arrivals. A round ends when ${plural(state.prizes, 'player')} ${state.prizes === 1 ? 'has' : 'have'} a line.`;
+  for (const [id, key] of [['prizes', 'prizes'], ['players', 'players'], ['clip', 'clipSeconds'], ['roundMin', 'roundMinutes']]) {
     if (document.activeElement !== $(id)) $(id).value = state[key];
   }
 
@@ -123,20 +125,12 @@ function renderSetup() {
 
   // Planner: songs needed for the wanted round length, then one choice per number of rounds.
   const n = d.songs.length, players = Math.max(1, state.players), prizes = Math.max(1, state.prizes);
-  const mins = songsPlayed => Math.max(1, Math.round(songsPlayed * state.clipSeconds / 60));
   const per = C.songsNeeded(state.roundMinutes, state.clipSeconds, players, prizes);
   const total = per * state.rounds, label = ROUND_OPTIONS.find(o => o[0] === state.rounds)?.[1] ?? `${state.rounds} rounds`;
   $('need').innerHTML = `Needed: about <b>${per} songs per round</b>, so <b>${total}</b> for ${esc(label)}.` +
     (n ? ` You have ${n}${n < total ? ` (<b>${total - n} short</b>: add songs, or pick the suggested option below)` : ' ✓'}.` : '');
 
-  const opts = ROUND_OPTIONS.map(([rounds, label]) => {
-    const few = Math.floor(n / rounds), most = Math.ceil(n / rounds);
-    const est = C.estimateRound(few, players, prizes);
-    return { rounds, label, few, most, est, minutes: est ? mins(est.songs) : 0 };
-  });
-  // Suggested: the option whose rounds come closest to the wanted length (more rounds on a tie).
-  const valid = opts.filter(o => o.est);
-  const best = valid.reduce((b, o) => !b || Math.abs(o.minutes - state.roundMinutes) <= Math.abs(b.minutes - state.roundMinutes) ? o : b, null)?.rounds;
+  const { opts, best } = roundOptions(n);
   $('roundsPick').innerHTML = opts.map(o => {
     const detail = !n ? 'Import songs first'
       : !o.est ? `${o.few} songs per round: too few for a card`
@@ -146,22 +140,34 @@ function renderSetup() {
   }).join('');
 }
 
-const setupFields = { songs: 'songsText', seed: 'seed', prizes: 'prizes', players: 'players', cards: 'cardsPerRound', clip: 'clipSeconds', roundMin: 'roundMinutes' };
+// One choice per number of rounds, with songs per round and minutes per round.
+// Suggested: the option whose rounds come closest to the wanted length (more rounds on a tie).
+function roundOptions(n) {
+  const players = Math.max(1, state.players), prizes = Math.max(1, state.prizes);
+  const opts = ROUND_OPTIONS.map(([rounds, label]) => {
+    const few = Math.floor(n / rounds), most = Math.ceil(n / rounds);
+    const est = C.estimateRound(few, players, prizes);
+    return { rounds, label, few, most, est, minutes: est ? Math.max(1, Math.round(est.songs * state.clipSeconds / 60)) : 0 };
+  });
+  const best = opts.filter(o => o.est).reduce((b, o) => !b || Math.abs(o.minutes - state.roundMinutes) <= Math.abs(b.minutes - state.roundMinutes) ? o : b, null)?.rounds;
+  return { opts, best };
+}
+
+const setupFields = { songs: 'songsText', prizes: 'prizes', players: 'players', clip: 'clipSeconds', roundMin: 'roundMinutes' };
 for (const [id, key] of Object.entries(setupFields)) {
   $(id).addEventListener(id === 'songs' ? 'input' : 'change', e => {
     const v = e.target.type === 'number' ? Number(e.target.value) : e.target.value;
-    if (!commit({ type: 'setup', patch: { [key]: v } })) renderSetup();
+    const patch = { [key]: v };
+    // Cards follow the players (3 spares) until the cards are printed.
+    if (key === 'players' && !state.locked) patch.cardsPerRound = Math.max(1, Math.round(v) || 1) + 3;
+    if (!commit({ type: 'setup', patch })) renderSetup();
   });
 }
 $('roundsPick').addEventListener('change', e => {
   if (e.target.name === 'rounds' && !commit({ type: 'setup', patch: { rounds: Number(e.target.value) } })) renderSetup();
 });
 $('songs').addEventListener('blur', renderSetup);
-$('newSeed').addEventListener('click', () => {
-  const w = ['disco', 'vinyl', 'encore', 'chorus', 'groove', 'tempo', 'bassline', 'remix', 'jukebox', 'riff'];
-  commit({ type: 'setup', patch: { seed: `${w[Math.floor(Math.random() * w.length)]}-${Math.floor(Math.random() * 900 + 100)}` } });
-});
-$('unlock').addEventListener('click', e => twice(e.target, 'Click again: printed cards and playlists will stop matching if you change songs', () => commit({ type: 'unlock' })));
+$('unlock').addEventListener('click', e => twice(e.target, 'Click again: you will need to print and make the playlists again', () => commit({ type: 'unlock' })));
 
 async function importFile(file) {
   if (!file) return;
@@ -170,6 +176,8 @@ async function importFile(file) {
   if (r.error) { toast(r.error); return; }
   if (!r.count) { toast('No songs found in that file.'); return; }
   commit({ type: 'setup', patch: { songsText: r.text } });
+  const { best } = roundOptions(C.derive(state).songs.length);
+  if (best && best !== state.rounds) commit({ type: 'setup', patch: { rounds: best } });
   toast(`Imported ${r.count} songs${r.skipped.length ? ` (${r.skipped.length} rows skipped: podcasts, local files or empty)` : ''}.`);
 }
 $('csvFile').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
@@ -193,12 +201,12 @@ function renderPrint() {
   $('printBtn').disabled = false;
   const rounds = [...Array(state.rounds).keys()];
   const listsDone = rounds.filter(r => p.lists[r]).length;
-  const done = [listsDone === rounds.length, p.printed, p.exported].filter(Boolean).length;
-  $('prepProgress').innerHTML = `<b>${done} of 3 done.</b> Game code ${esc(state.seed)} · ${plural(state.rounds, 'round')} · ${plural(state.cardsPerRound, 'card')} per round`;
+  const done = [listsDone === rounds.length, p.printed].filter(Boolean).length;
+  $('prepProgress').innerHTML = `<b>${done === 2 ? 'Ready to host ✓' : `${done} of 2 done.`}</b> ${plural(state.rounds, 'round')} · ${plural(state.cardsPerRound, 'card')} per round`;
   const tag = (id, ok, text) => { $(id).textContent = ok ? 'Done ✓' : text; $(id).classList.toggle('ok', ok); };
   tag('tagLists', listsDone === rounds.length, `${listsDone} of ${rounds.length}`);
   tag('tagPrint', p.printed, 'To do');
-  tag('tagMove', p.exported, 'Optional');
+  tag('tagMove', p.exported, 'Optional'); if (p.exported) $('tagMove').textContent = 'Saved ✓';
 
   $('links').innerHTML = rounds.map(r => {
     const l = C.roundLinks(state, r);
@@ -267,7 +275,7 @@ $('importFile').addEventListener('change', async e => {
   if (!r.ok) { toast(r.error); return; }
   state = r.state;
   C.saveTo(localStorage, state);
-  toast(`Game ${state.seed} imported. Open “${playlistTitle(state.current)}” in Spotify.`);
+  toast(`Backup loaded. Open “${playlistTitle(state.current)}” in Spotify.`);
   location.hash = '#host';
   render();
 });

@@ -111,14 +111,14 @@ test('progress survives a reload and a browser restart of the page', async () =>
   assert.equal(await text('posNo'), '4');
 });
 
-test('printing locks songs, game code and rounds', async () => {
+test('printing fixes songs and rounds', async () => {
   await fresh();
   await go('#print');
   await page.eval(() => { window.open = () => ({ document: { write() {}, close() {} } }); });
   await click('printBtn');
   await go('#setup');
-  const r = await page.eval(() => ({ songs: document.getElementById('songs').disabled, seed: document.getElementById('seed').disabled, note: document.getElementById('lockNote').hidden }));
-  assert.deepEqual(r, { songs: true, seed: true, note: false });
+  const r = await page.eval(() => ({ songs: document.getElementById('songs').disabled, rounds: [...document.querySelectorAll('#roundsPick input')].every(i => i.disabled), note: document.getElementById('lockNote').hidden }));
+  assert.deepEqual(r, { songs: true, rounds: true, note: false });
 });
 
 test('a game exported on one laptop imports on another with identical cards and progress', async () => {
@@ -178,6 +178,8 @@ test('an Exportify file fills the song list with linked songs', async () => {
   await page.until(() => /83songs/.test(document.getElementById('summary').textContent));
   assert.match(await text('summary'), /100%linked to Spotify/);
   assert.match(await text('toast'), /Imported 83 songs/);
+  // 83 songs: 2 rounds come closest to 15-minute rounds, so they are selected.
+  assert.equal(await page.eval(async () => (await import('/src/core.js')).loadFrom(localStorage).rounds), 2);
 });
 
 test('a wrong file is refused with a message and the list is kept', async () => {
@@ -255,12 +257,12 @@ test('the round choices show songs per round, a length estimate, and suggest one
 test('the preparation checklist remembers what is done after a reload', async () => {
   await fresh(720, 780);
   await go('#print');
-  assert.match(await text('prepProgress'), /0 of 3 done/);
+  assert.match(await text('prepProgress'), /0 of 2 done/);
   for (const r of [0, 1, 2]) await page.eval(r => document.querySelector(`[data-done="${r}"]`).click(), r);
   await page.eval(() => { window.open = () => ({ document: { write() {}, close() {} } }); });
   await click('printBtn');
   await page.goto(server.url + '/index.html#print');
-  assert.match(await text('prepProgress'), /2 of 3 done/);
+  assert.match(await text('prepProgress'), /Ready to host ✓/);
   assert.equal(await text('tagLists'), 'Done ✓');
   assert.equal(await page.eval(() => document.getElementById('navPrint').classList.contains('done')), true);
 });
@@ -296,4 +298,16 @@ test('the planner turns seconds per song and minutes per round into songs needed
   assert.ok(await needed() > base);
   // The host countdown uses the same seconds per song.
   assert.equal(await page.eval(async () => (await import('/src/core.js')).loadFrom(localStorage).clipSeconds), 30);
+});
+
+test('a first-time host sees what the tool does, and cards follow the number of players', async () => {
+  await page.media('screen'); await page.size(720, 780);
+  await page.goto(server.url + '/index.html#setup');
+  await page.eval(() => localStorage.clear());
+  await page.goto(server.url + '/index.html?new#setup');
+  assert.match(await text('intro'), /Turn a Spotify playlist into printed bingo cards/);
+  assert.equal(await page.eval(() => !!document.getElementById('seed')), false, 'no game code to think about');
+  await page.eval(() => { const i = document.getElementById('players'); i.value = '30'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  assert.match(await text('cardsNote'), /^33 cards per round/);
+  assert.equal(await page.eval(async () => (await import('/src/core.js')).loadFrom(localStorage).cardsPerRound), 33);
 });
