@@ -399,3 +399,31 @@ export function roundLinks(s, r) {
   }
   return { text: links.join('\n'), count: links.length, missing };
 }
+
+/* ---------- Round length estimate ---------- */
+
+// Simulates rounds to estimate how many songs it takes until `prizes` different cards have a line.
+// Returns { songs: median, crowded: share of rounds where more than `prizes` win on the deciding song }.
+const estimates = new Map();
+export function estimateRound(pool, players, prizes, games = 80) {
+  if (pool < PER_CARD) return null;
+  const key = `${pool}|${players}|${prizes}|${games}`;
+  if (estimates.has(key)) return estimates.get(key);
+  const songs = [...Array(pool).keys()], lengths = [];
+  let crowded = 0;
+  const need = Math.min(prizes, players);
+  for (let g = 0; g < games; g++) {
+    const cards = makeCards(songs, `estimate-${g}`, 0, players);
+    const order = shuffle(songs, rng(`estimate-${g}|order`));
+    const played = new Set(), won = new Set();
+    for (let i = 0; i < order.length; i++) {
+      played.add(order[i]);
+      cards.forEach((c, k) => { if (!won.has(k) && lineResult(c, played).lines) won.add(k); });
+      if (won.size >= need) { lengths.push(i + 1); if (won.size > need) crowded++; break; }
+    }
+  }
+  lengths.sort((a, b) => a - b);
+  const r = { songs: lengths[Math.floor(lengths.length / 2)], crowded: crowded / games };
+  estimates.set(key, r);
+  return r;
+}

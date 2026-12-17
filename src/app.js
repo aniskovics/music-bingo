@@ -1,13 +1,11 @@
-import * as C from './core.js';
-import { cardHTML, fitCells, printDocument, roundName, esc } from './print.js';
-import * as S from './spotify.js';
+import * as C from './core.js?v=dev';
+import { cardHTML, fitCells, printDocument, roundName, esc } from './print.js?v=dev';
 
 const $ = id => document.getElementById(id);
-const DEFAULT_PLAYLIST = 'https://open.spotify.com/playlist/0vYzxIhq4pbxE5vdCixHn3';
 const MIN_PX = 9;
 
 const ERRORS = {
-  locked: 'Cards are printed, so this is locked. Unlock first if you really need to change it (printed cards will no longer match).',
+  locked: 'Locked because cards are printed or playlists made. Unlock first if you really need to change it (they will no longer match).',
   'fewer-cards-than-players': 'Cards per round must be at least the number of players.',
   'no-line': 'That card has no line with the songs played so far.',
   'no-such-card': 'There is no card with that number.',
@@ -19,9 +17,8 @@ const ERRORS = {
   'not-in-round': 'That song is not in this round.',
 };
 
-let state = C.loadFrom(localStorage) ?? C.newGame({ playlist: DEFAULT_PLAYLIST });
+let state = C.loadFrom(localStorage) ?? C.newGame();
 let started = 0; // when the current song started (ms), for the countdown
-const found = (() => { try { return JSON.parse(localStorage.getItem('music-bingo-found')) || {}; } catch { return {}; } })();
 
 /* ---------- helpers ---------- */
 
@@ -50,8 +47,22 @@ function twice(btn, label, fn) {
 
 const songs = () => C.derive(state).songs;
 const roundLabel = r => roundName(r, state.rounds);
-const copied = new Set();
 const playlistTitle = r => `Bingo Round ${r + 1}`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// Preparation checklist, kept per game code on this laptop.
+const PREP_KEY = 'music-bingo-prep';
+function prep() {
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(PREP_KEY)) || {}; } catch {}
+  return { lists: [], copied: [], printed: false, exported: false, ...(all[state.seed] || {}) };
+}
+function setPrep(patch) {
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(PREP_KEY)) || {}; } catch {}
+  all[state.seed] = { ...prep(), ...patch };
+  try { localStorage.setItem(PREP_KEY, JSON.stringify(all)); } catch {}
+}
 
 /* ---------- routing ---------- */
 
@@ -59,55 +70,91 @@ const VIEWS = ['setup', 'print', 'host'];
 function view() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : (state.locked ? 'host' : 'setup');
   for (const id of VIEWS) $(id).classList.toggle('on', id === v);
-  for (const a of $('nav').querySelectorAll('a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v) && a.setAttribute('aria-current', 'page');
+  document.body.dataset.view = v;
+  for (const a of $('nav').querySelectorAll('a')) {
+    if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
   return v;
 }
 
+function renderNav() {
+  const d = C.derive(state), p = prep();
+  const songsOk = !d.error && d.songs.length > 0;
+  const prepOk = songsOk && [...Array(state.rounds)].every((_, r) => p.lists[r]) && p.printed;
+  $('navSetup').classList.toggle('done', songsOk);
+  $('navPrint').classList.toggle('done', prepOk);
+}
+
 /* ---------- 1 songs ---------- */
+
+const ROUND_OPTIONS = [[1, '1 round'], [2, '2 rounds'], [3, '2 + backup'], [4, '3 + backup']];
 
 function renderSetup() {
   const d = C.derive(state);
   const lock = state.locked;
   $('lockNote').hidden = !lock;
-  for (const id of ['songs', 'seed', 'rounds', 'import', 'newSeed', 'playlist', 'csvFile']) $(id).disabled = lock;
+  for (const id of ['songs', 'seed', 'newSeed', 'csvFile']) $(id).disabled = lock;
   $('fileBox').hidden = lock;
+  $('fileBox').classList.toggle('has', d.songs.length > 0);
+  $('dropTitle').textContent = d.songs.length ? 'Playlist updated? Drop the new export here' : 'Drop your Exportify file here';
   if (document.activeElement !== $('songs')) $('songs').value = state.songsText;
-  for (const [id, key] of [['seed', 'seed'], ['rounds', 'rounds'], ['prizes', 'prizes'], ['players', 'players'], ['cards', 'cardsPerRound'], ['playlist', 'playlist'], ['clientId', 'clientId']]) {
+  for (const [id, key] of [['seed', 'seed'], ['prizes', 'prizes'], ['players', 'players'], ['cards', 'cardsPerRound']]) {
     if (document.activeElement !== $(id)) $(id).value = state[key];
   }
-  $('redirect').textContent = S.redirectUri();
-  $('spStatus').textContent = S.connected() ? 'Spotify connected.' : 'Connect Spotify (below) to import.';
-  $('spConnect').textContent = S.connected() ? 'Disconnect' : 'Connect';
-  const reasons = { duplicate: p => `duplicate of line ${p.of}, left out`, 'no-title': () => 'no title, left out', 'bad-link': () => 'Spotify link not understood, song kept without it' };
-  const smallest = d.pools.length ? Math.min(...d.pools.map(p => p.length)) : 0;
-  $('problems').innerHTML = [
-    ...(d.error ? [`<li><b>${esc(d.error)}</b></li>`] : []),
-    ...(!d.error && smallest < 45 ? [`<li><b>Only ${smallest} songs per round: cards share most songs, so many players will get a line at once. Aim for 50–60 per round (${50 * state.rounds}+ songs in total).</b></li>`] : []),
-    ...d.problems.map(p => `<li>Line ${p.line}: ${esc(p.text)} · ${reasons[p.reason](p)}</li>`),
-  ].join('');
-  const perRound = d.pools.map(p => p.length);
+
+  // Summary of the song list.
   const linked = d.songs.filter(s => s.uri).length;
+  $('summary').hidden = !d.songs.length;
   $('summary').innerHTML = [
     [d.songs.length, 'songs'],
-    [perRound.length ? Math.min(...perRound) : 0, 'songs per round'],
-    [state.cardsPerRound * state.rounds, 'cards to print'],
     [d.songs.length ? `${Math.round(100 * linked / d.songs.length)}%` : '–', 'linked to Spotify'],
+    [state.cardsPerRound * state.rounds, 'cards to print'],
   ].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('');
+
+  const reasons = { duplicate: p => `duplicate of line ${p.of}, left out`, 'no-title': () => 'no title, left out', 'bad-link': () => 'Spotify link not understood, kept without it' };
+  const smallest = d.pools.length ? Math.min(...d.pools.map(p => p.length)) : 0;
+  const unlinked = d.songs.length - linked;
+  $('problems').innerHTML = [
+    ...(d.error && d.songs.length ? [`<li><b>${esc(d.error)}</b> Choose fewer rounds or add songs.</li>`] : []),
+    ...(!d.error && smallest < 40 ? [`<li><b>Only ${smallest} songs per round:</b> cards share most songs, so several players often win at once. Choose fewer rounds or add songs (about 50 per round is best).</li>`] : []),
+    ...(unlinked && d.songs.length ? [`<li><b>${plural(unlinked, 'song')} without a Spotify link</b> can't go into the Spotify playlists. Import an Exportify file to get links.</li>`] : []),
+    ...d.problems.map(p => `<li>Line ${p.line}: ${esc(p.text)} · ${reasons[p.reason](p)}</li>`),
+  ].join('');
+
+  // Rounds: one choice per option, with songs per round and a length estimate.
+  const n = d.songs.length;
+  const opts = ROUND_OPTIONS.map(([rounds, label]) => {
+    const per = Math.floor(n / rounds), most = Math.ceil(n / rounds);
+    const est = C.estimateRound(per, Math.max(1, state.players), Math.max(1, state.prizes));
+    return { rounds, label, per, most, est };
+  });
+  const good = opts.filter(o => o.est && o.per >= 40);
+  const best = (good.find(o => o.rounds === 3) ?? good.find(o => o.rounds === 2) ?? good[good.length - 1] ?? opts[0]).rounds;
+  $('roundsPick').innerHTML = opts.map(o => {
+    const detail = !n ? 'Import songs first'
+      : !o.est ? `${o.per} songs per round: too few for a card`
+      : `${o.per === o.most ? o.per : `${o.per}–${o.most}`} songs each · ends after about ${o.est.songs} songs, ${Math.round(o.est.songs / 2)}–${o.est.songs} min`;
+    return `<label class="choice ${o.est ? '' : 'bad'}"><input type="radio" name="rounds" value="${o.rounds}" ${o.rounds === state.rounds ? 'checked' : ''} ${lock || !o.est ? 'disabled' : ''}>
+      <span><b>${o.label}</b>${n && o.rounds === best && o.est ? ' <em>suggested</em>' : ''}<small>${detail}</small></span></label>`;
+  }).join('');
 }
 
-const setupFields = { songs: 'songsText', seed: 'seed', rounds: 'rounds', prizes: 'prizes', players: 'players', cards: 'cardsPerRound', playlist: 'playlist', clientId: 'clientId' };
+const setupFields = { songs: 'songsText', seed: 'seed', prizes: 'prizes', players: 'players', cards: 'cardsPerRound' };
 for (const [id, key] of Object.entries(setupFields)) {
   $(id).addEventListener(id === 'songs' ? 'input' : 'change', e => {
-    const v = e.target.type === 'number' || id === 'rounds' ? Number(e.target.value) : e.target.value;
+    const v = e.target.type === 'number' ? Number(e.target.value) : e.target.value;
     if (!commit({ type: 'setup', patch: { [key]: v } })) renderSetup();
   });
 }
+$('roundsPick').addEventListener('change', e => {
+  if (e.target.name === 'rounds' && !commit({ type: 'setup', patch: { rounds: Number(e.target.value) } })) renderSetup();
+});
 $('songs').addEventListener('blur', renderSetup);
 $('newSeed').addEventListener('click', () => {
   const w = ['disco', 'vinyl', 'encore', 'chorus', 'groove', 'tempo', 'bassline', 'remix', 'jukebox', 'riff'];
   commit({ type: 'setup', patch: { seed: `${w[Math.floor(Math.random() * w.length)]}-${Math.floor(Math.random() * 900 + 100)}` } });
 });
-$('unlock').addEventListener('click', e => twice(e.target, 'Click again: printed cards will stop matching if you change songs', () => commit({ type: 'unlock' })));
+$('unlock').addEventListener('click', e => twice(e.target, 'Click again: printed cards and playlists will stop matching if you change songs', () => commit({ type: 'unlock' })));
 
 async function importFile(file) {
   if (!file) return;
@@ -119,52 +166,49 @@ async function importFile(file) {
   toast(`Imported ${r.count} songs${r.skipped.length ? ` (${r.skipped.length} rows skipped: podcasts, local files or empty)` : ''}.`);
 }
 $('csvFile').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
-for (const el of [$('songs'), $('fileBox')]) {
-  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drop'); });
-  el.addEventListener('dragleave', () => el.classList.remove('drop'));
-  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drop'); importFile(e.dataTransfer.files[0]); });
-}
+// The whole Songs page accepts a dropped file.
+const setupView = $('setup');
+setupView.addEventListener('dragover', e => { e.preventDefault(); $('fileBox').classList.add('drop'); });
+setupView.addEventListener('dragleave', e => { if (!setupView.contains(e.relatedTarget)) $('fileBox').classList.remove('drop'); });
+setupView.addEventListener('drop', e => { e.preventDefault(); $('fileBox').classList.remove('drop'); importFile(e.dataTransfer.files[0]); });
 
-$('spConnect').addEventListener('click', () => {
-  if (S.connected()) { S.logout(); renderSetup(); return; }
-  const id = $('clientId').value.trim();
-  if (!/^[0-9a-f]{32}$/i.test(id)) { toast('Paste the 32-character Client ID from your Spotify developer app first.'); return; }
-  commit({ type: 'setup', patch: { clientId: id } });
-  S.login(id);
-});
-
-$('import').addEventListener('click', async e => {
-  const id = C.playlistId($('playlist').value);
-  if (!id) { toast('That is not a Spotify playlist link.'); return; }
-  if (!S.connected()) { toast('Connect Spotify first (Game → Spotify app client ID).'); return; }
-  const go = async () => {
-    try {
-      $('spStatus').textContent = 'Importing…';
-      const tracks = await S.importPlaylist(id);
-      const text = tracks.map(t => `${t.title} - ${t.artist} | ${t.uri}`).join('\n');
-      commit({ type: 'setup', patch: { songsText: text, playlist: $('playlist').value.trim() } });
-      toast(`Imported ${tracks.length} songs.`);
-    } catch (err) { toast(err.message); renderSetup(); }
-  };
-  if (state.songsText.trim()) twice(e.target, 'Replace list?', go); else go();
-});
-
-/* ---------- 2 print ---------- */
+/* ---------- 2 prepare ---------- */
 
 function renderPrint() {
-  const d = C.derive(state);
+  const d = C.derive(state), p = prep();
+  if (d.error || !d.songs.length) {
+    $('prepProgress').innerHTML = `<b>Songs first:</b> ${esc(d.error || 'import the playlist on the Songs page.')}`;
+    for (const id of ['links', 'previews', 'printRounds']) $(id).innerHTML = '';
+    $('printBtn').disabled = true;
+    for (const id of ['tagLists', 'tagPrint', 'tagMove']) $(id).textContent = '';
+    return;
+  }
+  $('printBtn').disabled = false;
+  const rounds = [...Array(state.rounds).keys()];
+  const listsDone = rounds.filter(r => p.lists[r]).length;
+  const done = [listsDone === rounds.length, p.printed, p.exported].filter(Boolean).length;
+  $('prepProgress').innerHTML = `<b>${done} of 3 done.</b> Game code ${esc(state.seed)} · ${plural(state.rounds, 'round')} · ${plural(state.cardsPerRound, 'card')} per round`;
+  const tag = (id, ok, text) => { $(id).textContent = ok ? 'Done ✓' : text; $(id).classList.toggle('ok', ok); };
+  tag('tagLists', listsDone === rounds.length, `${listsDone} of ${rounds.length}`);
+  tag('tagPrint', p.printed, 'To do');
+  tag('tagMove', p.exported, 'Optional');
+
+  $('links').innerHTML = rounds.map(r => {
+    const l = C.roundLinks(state, r);
+    const warn = l.missing.length ? `<em>${plural(l.missing.length, 'song')} without a Spotify link won't be in the playlist</em>` : '';
+    return `<div class="linkrow ${p.lists[r] ? 'is-done' : ''}">
+      <div><b>${esc(playlistTitle(r))}</b><span>${l.count} songs${r === state.rounds - 1 && state.rounds > 2 ? ' · backup' : ''}</span>${warn}</div>
+      <button type="button" data-copy="${r}">${p.copied[r] ? 'Copied ✓' : 'Copy'}</button>
+      <label class="tick"><input type="checkbox" data-done="${r}" ${p.lists[r] ? 'checked' : ''}> In Spotify</label>
+    </div>`;
+  }).join('');
+
   const boxes = $('printRounds');
   const checked = new Set([...boxes.querySelectorAll('input:checked')].map(i => +i.value));
-  boxes.innerHTML = [...Array(state.rounds)].map((_, r) =>
+  boxes.innerHTML = rounds.map(r =>
     `<label><input type="checkbox" value="${r}" ${checked.size ? (checked.has(r) ? 'checked' : '') : 'checked'}> ${esc(roundLabel(r))}</label>`).join('');
-  $('printBtn').disabled = !!d.error;
-  $('links').innerHTML = d.error ? '' : [...Array(state.rounds)].map((_, r) => {
-    const l = C.roundLinks(state, r);
-    const warn = l.missing.length ? ` · <b>${l.missing.length} without a Spotify link</b> (${esc(l.missing.slice(0, 3).map(m => m.title).join(', '))}${l.missing.length > 3 ? '…' : ''}): add links on the Songs page` : '';
-    return `<div class="linkrow"><div><b>${esc(playlistTitle(r))}</b><span>${l.count} songs${warn}</span></div><button type="button" data-copy="${r}">${copied.has(`${state.seed}|${r}`) ? 'Copied ✓' : 'Copy links'}</button></div>`;
-  }).join('');
-  if (d.error) { $('previews').innerHTML = `<p class="warn">${esc(d.error)}</p>`; return; }
-  $('previews').innerHTML = [...Array(state.rounds)].map((_, r) => cardHTML(C.cardsFor(state, r)[0], d.songs, { round: r + 1, number: 1 })).join('');
+
+  $('previews').innerHTML = rounds.map(r => cardHTML(C.cardsFor(state, r)[0], d.songs, { round: r + 1, number: 1 })).join('');
   fitCells($('previews'), MIN_PX);
 }
 
@@ -174,10 +218,16 @@ $('links').addEventListener('click', async e => {
   const r = +b.dataset.copy, l = C.roundLinks(state, r);
   try {
     await navigator.clipboard.writeText(l.text);
-    copied.add(`${state.seed}|${r}`); b.textContent = 'Copied ✓';
-    toast(`${l.count} links copied. Paste them into the Spotify playlist “${playlistTitle(r)}”.`);
-    if (!state.locked) commit({ type: 'lock' });
+    const copied = prep().copied; copied[r] = true; setPrep({ copied });
+    toast(`${l.count} songs copied. In Spotify, paste them into the playlist “${playlistTitle(r)}”.`);
+    if (!state.locked) commit({ type: 'lock' }); else render();
   } catch { toast('Copying was blocked by the browser. Try again, or use Chrome.'); }
+});
+$('links').addEventListener('change', e => {
+  const c = e.target.closest('[data-done]');
+  if (!c) return;
+  const lists = prep().lists; lists[+c.dataset.done] = c.checked; setPrep({ lists });
+  render();
 });
 
 $('printBtn').addEventListener('click', () => {
@@ -187,7 +237,8 @@ $('printBtn').addEventListener('click', () => {
   if (!w) { toast('Your browser blocked the print window. Allow pop-ups for this page.'); return; }
   w.document.write(printDocument(state, rounds));
   w.document.close();
-  if (!state.locked) commit({ type: 'lock' });
+  setPrep({ printed: true });
+  if (!state.locked) commit({ type: 'lock' }); else render();
 });
 
 $('exportBtn').addEventListener('click', () => {
@@ -197,6 +248,8 @@ $('exportBtn').addEventListener('click', () => {
   a.download = `music-bingo-${state.seed}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  setPrep({ exported: true });
+  render();
 });
 
 $('importFile').addEventListener('change', async e => {
@@ -207,7 +260,7 @@ $('importFile').addEventListener('change', async e => {
   if (!r.ok) { toast(r.error); return; }
   state = r.state;
   C.saveTo(localStorage, state);
-  toast(`Game ${state.seed} imported.`);
+  toast(`Game ${state.seed} imported. Open “${playlistTitle(state.current)}” in Spotify.`);
   location.hash = '#host';
   render();
 });
@@ -219,35 +272,46 @@ const songText = i => songs()[i] ? `${songs()[i].title}${songs()[i].artist ? ' �
 function renderHost() {
   const d = C.derive(state);
   $('roundTabs').innerHTML = [...Array(state.rounds)].map((_, r) =>
-    `<button type="button" data-r="${r}" aria-pressed="${r === state.current}">${esc(roundLabel(r))}</button>`).join('');
-  if (d.error) { $('nowTitle').textContent = 'Set up songs first'; $('nowArtist').textContent = d.error; return; }
+    `<button type="button" role="tab" data-r="${r}" aria-selected="${r === state.current}">${esc(roundLabel(r).replace(' (backup)', ''))}${r === state.rounds - 1 && state.rounds > 2 ? ' <small>backup</small>' : ''}</button>`).join('');
+  if (d.error || !d.songs.length) {
+    $('nowTitle').textContent = 'Set up songs first';
+    $('nowArtist').innerHTML = '<a href="#setup">Go to Songs</a>';
+    for (const id of ['nextBtn', 'backBtn', 'skipBtn']) $(id).disabled = true;
+    return;
+  }
   const st = C.status(state), list = songs();
   const now = st.now !== null ? list[st.now] : null;
   const pos = i => st.order.indexOf(i) + 1;
+  const entries = state.play[state.current].played;
+  const songNo = step => entries[step - 1] ? pos(entries[step - 1].song) : step;
   $('posNo').textContent = now ? pos(st.now) : '–';
   $('posOf').textContent = `of ${st.order.length}`;
-  $('playlistName').textContent = `Spotify: play “${playlistTitle(state.current)}”, shuffle off`;
-  $('nowTitle').textContent = now ? now.title : state.play[state.current].played.length ? '—' : 'Press Next to start';
-  $('nowArtist').textContent = now ? now.artist : '';
-  $('upNext').innerHTML = st.upNext !== null ? `<b>#${pos(st.upNext)}</b> <span class="t">${esc(list[st.upNext].title)}</span> <span>${esc(list[st.upNext].artist)}</span>` : 'End of this round';
+  $('playlistName').innerHTML = `Spotify: <b>${esc(playlistTitle(state.current))}</b> · shuffle off`;
+  $('nowTitle').textContent = now ? now.title : entries.length ? '—' : 'Press Next to start';
+  $('nowArtist').textContent = now ? now.artist : entries.length ? 'Skipped. Press Next for the following song.' : `Start “${playlistTitle(state.current)}” in Spotify at the same time.`;
+  $('upNext').innerHTML = st.upNext !== null ? `<b>#${pos(st.upNext)}</b> <span class="t">${esc(list[st.upNext].title)}</span>${list[st.upNext].artist ? ` <span>· ${esc(list[st.upNext].artist)}</span>` : ''}` : 'End of this round';
   $('nextBtn').disabled = st.upNext === null;
-  $('backBtn').disabled = !state.play[state.current].played.length;
+  $('backBtn').disabled = !entries.length;
   $('skipBtn').disabled = st.now === null;
-  $('pauseBtn').hidden = !S.connected();
   const used = new Set([...st.played]);
   $('pickList').innerHTML = st.order.filter(i => !used.has(i)).map(i => `<option value="${esc(songText(i))}">`).join('');
-  const entries = state.play[state.current].played;
-  $('playedList').innerHTML = entries.map(e => `<li class="${e.skipped ? 'skip' : ''}">${esc(songText(e.song))}</li>`).join('');
+  $('playedList').innerHTML = entries.map(e => `<li class="${e.skipped ? 'skip' : ''}">#${pos(e.song)} ${esc(songText(e.song))}</li>`).join('');
 
   const valid = st.winners.filter(w => w.valid).length;
   $('winCount').textContent = `${valid} / ${st.needed}`;
+  const hasNext = state.current < state.rounds - 1;
   $('ended').hidden = !st.ended;
-  $('ended').textContent = st.ended ? `Round over: ${st.needed} winners${st.alsoWin.length ? `. Also won on the deciding song: card ${st.alsoWin.join(', ')}` : ''}.` : '';
-  $('winners').innerHTML = st.winners.map((w, i) => `<div class="item ${w.valid ? '' : 'bad'}"><div><b>${i + 1}. Card ${w.card}</b> <span>${w.valid ? `line on song ${w.step}` : 'no longer has a line (undone)'}</span></div><button type="button" data-unconfirm="${w.card}">Remove</button></div>`).join('');
+  $('endedText').innerHTML = st.ended ? `<b>Round over</b> · winners: card ${st.winners.filter(w => w.valid).map(w => w.card).join(', ')}${st.alsoWin.length ? `, and card ${st.alsoWin.join(', ')} on the same song` : ''}.${hasNext ? ` Next: <b>${esc(playlistTitle(state.current + 1))}</b> in Spotify, and hand out the ${esc(roundLabel(state.current + 1).replace(' (backup)', ''))} cards.` : ''}` : '';
+  $('nextRound').hidden = !hasNext;
+  $('nextBtn').classList.toggle('pri', !st.ended);
+  $('nextRound').textContent = hasNext ? `Start ${roundLabel(state.current + 1).replace(' (backup)', '')} →` : '';
+
+  $('winners').innerHTML = st.winners.length ? st.winners.map((w, i) => `<div class="item win ${w.valid ? '' : 'bad'}"><div><b>${i + 1}. Card ${w.card}</b> <span>${w.valid ? `line on song #${songNo(w.step)}` : 'no longer has a line (undone)'}</span></div><button type="button" data-unconfirm="${w.card}">Remove</button></div>`).join('') : '';
   const won = new Set(st.winners.map(w => w.card));
-  const open = st.lines.filter(l => !won.has(l.card));
-  $('candidates').innerHTML = open.length ? open.map(l => `<div class="item ${st.newLines.includes(l.card) ? 'new' : ''}"><div><b>Card ${l.card}</b> <span>line on song ${l.step}${l.lines > 1 ? ` · ${l.lines} lines` : ''}${st.newLines.includes(l.card) ? ' · just now' : ''}</span></div><button type="button" class="pri" data-confirm="${l.card}">Winner</button></div>`).join('')
-    : '<p class="hint">None yet. Cards appear here as soon as they have a line; confirm when the player calls bingo.</p>';
+  const open = st.lines.filter(l => !won.has(l.card)).sort((a, b) => b.step - a.step || a.card - b.card);
+  $('candidates').innerHTML = open.length
+    ? `<p class="label">Cards with a line · confirm when the player calls</p>` + open.map(l => `<div class="item ${st.newLines.includes(l.card) ? 'new' : ''}"><div><b>Card ${l.card}</b> <span>since song #${songNo(l.step)}${l.lines > 1 ? ` · ${l.lines} lines` : ''}${st.newLines.includes(l.card) ? ' · new' : ''}</span></div><button type="button" class="pri" data-confirm="${l.card}" ${st.ended ? 'disabled' : ''}>Winner</button></div>`).join('')
+    : `<p class="hint">No card has a line yet. They appear here as soon as one does; confirm when the player calls bingo.</p>`;
   if (document.activeElement !== $('playersIn')) $('playersIn').value = state.players;
   renderCheck();
 }
@@ -265,47 +329,22 @@ function renderCheck() {
   fitCells(out, MIN_PX);
 }
 
-async function playCurrent() {
-  started = Date.now();
-  if (!S.connected()) return;
-  const st = C.status(state);
-  if (st.now === null) return;
-  const s = songs()[st.now];
-  $('spMsg').hidden = true;
-  try {
-    let uri = s.uri || found[C.songKey(s.title + '|' + s.artist)];
-    if (!uri) {
-      uri = await S.find(s.title, s.artist);
-      if (!uri) throw new Error(`“${s.title}” was not found on Spotify. Play it by hand or press “Couldn't play”.`);
-      found[C.songKey(s.title + '|' + s.artist)] = uri;
-      try { localStorage.setItem('music-bingo-found', JSON.stringify(found)); } catch {}
-    }
-    await S.play(uri);
-  } catch (e) { $('spMsg').textContent = e.message; $('spMsg').hidden = false; }
-}
-
-function next() { if (commit({ type: 'next' })) playCurrent(); }
+function next() { if (commit({ type: 'next' })) started = Date.now(); }
 $('nextBtn').addEventListener('click', next);
 $('backBtn').addEventListener('click', () => { if (commit({ type: 'back' })) started = 0; });
 $('skipBtn').addEventListener('click', () => { if (commit({ type: 'skip' })) started = 0; });
-let paused = false;
-$('pauseBtn').addEventListener('click', async () => {
-  try {
-    if (paused) { await S.resume(); paused = false; } else { await S.pause(); paused = true; }
-    $('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
-  } catch (e) { toast(e.message); }
-});
 $('pickBtn').addEventListener('click', () => {
   const v = $('pick').value.trim();
   const st = C.status(state);
   const i = st.order.find(x => songText(x) === v) ?? st.order.find(x => C.songKey(songs()[x].title) === C.songKey(v));
   if (i === undefined) { toast('Choose a song of this round from the list.'); return; }
-  if (commit({ type: 'play', song: i })) { $('pick').value = ''; playCurrent(); }
+  if (commit({ type: 'play', song: i })) { $('pick').value = ''; started = Date.now(); }
 });
-$('roundTabs').addEventListener('click', e => {
-  const b = e.target.closest('button[data-r]');
-  if (b && commit({ type: 'round', index: +b.dataset.r })) started = 0;
-});
+function switchRound(r) {
+  if (commit({ type: 'round', index: r })) { started = 0; $('checkNo').value = ''; renderCheck(); scrollTo(0, 0); }
+}
+$('roundTabs').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) switchRound(+b.dataset.r); });
+$('nextRound').addEventListener('click', () => switchRound(state.current + 1));
 $('host').addEventListener('click', e => {
   const c = e.target.closest('[data-confirm]'), u = e.target.closest('[data-unconfirm]');
   if (c) commit({ type: 'confirm', card: +c.dataset.confirm });
@@ -322,26 +361,24 @@ document.addEventListener('keydown', e => {
 
 // Countdown cue only: it never stops the music.
 setInterval(() => {
-  const st = state && !C.derive(state).error ? C.status(state) : null;
+  const st = state && !C.derive(state).error && C.derive(state).songs.length ? C.status(state) : null;
   if (!st || st.now === null || !started) { $('timerBar').style.width = '0'; $('timerText').textContent = ''; return; }
   const left = Math.max(0, state.clipSeconds - (Date.now() - started) / 1000);
   $('timerBar').style.width = `${100 * (1 - left / state.clipSeconds)}%`;
-  $('timerText').textContent = left > 0 ? `${Math.ceil(left)} s of ${state.clipSeconds} s` : `${state.clipSeconds} s up · press Next when ready`;
+  $('timerText').textContent = left > 0 ? `${Math.ceil(left)} s` : 'Time · next song when ready';
 }, 250);
 
 /* ---------- boot ---------- */
 
 function render() {
   const v = view();
+  renderNav();
   if (v === 'setup') renderSetup();
   if (v === 'print') renderPrint();
   if (v === 'host') renderHost();
 }
-addEventListener('hashchange', render);
+addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 addEventListener('storage', e => { if (e.key === 'music-bingo') { state = C.loadFrom(localStorage) ?? state; render(); } });
 
-S.finishLogin().then(err => {
-  if (err) toast(err); else if (S.connected() && location.search === '') renderSetup();
-});
 render();
 document.fonts?.ready.then(render);

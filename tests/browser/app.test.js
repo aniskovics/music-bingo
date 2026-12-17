@@ -235,3 +235,48 @@ test('the song number matches the playlist position, also after a song that coul
   assert.equal(await text('posNo'), '3');
   assert.match(await text('playlistName'), /Bingo Round 1/);
 });
+
+/* ---- Redesign: round choice, preparation checklist, round over ---- */
+
+test('the round choices show songs per round, a length estimate, and suggest one', async () => {
+  await fresh(720, 780);
+  const r = await page.eval(() => [...document.querySelectorAll('#roundsPick .choice')].map(c => ({
+    text: c.textContent.replace(/\s+/g, ' ').trim(), disabled: c.querySelector('input').disabled })));
+  // 83 songs: 1 round of 83, 2 of 41–42, 3 of 27–28, 4 of 20 (too few for a 24-square card).
+  assert.match(r[0].text, /83 songs each · ends after about \d+ songs/);
+  assert.match(r[1].text, /2 rounds\s*suggested\s*41–42 songs each/);
+  assert.match(r[2].text, /27–28 songs each/);
+  assert.match(r[3].text, /too few for a card/);
+  assert.deepEqual(r.map(x => x.disabled), [false, false, false, true]);
+  await page.eval(() => document.querySelector('#roundsPick input[value="2"]').click());
+  assert.equal(await page.eval(async () => (await import('/src/core.js')).loadFrom(localStorage).rounds), 2);
+});
+
+test('the preparation checklist remembers what is done after a reload', async () => {
+  await fresh(720, 780);
+  await go('#print');
+  assert.match(await text('prepProgress'), /0 of 3 done/);
+  for (const r of [0, 1, 2]) await page.eval(r => document.querySelector(`[data-done="${r}"]`).click(), r);
+  await page.eval(() => { window.open = () => ({ document: { write() {}, close() {} } }); });
+  await click('printBtn');
+  await page.goto(server.url + '/index.html#print');
+  assert.match(await text('prepProgress'), /2 of 3 done/);
+  assert.equal(await text('tagLists'), 'Done ✓');
+  assert.equal(await page.eval(() => document.getElementById('navPrint').classList.contains('done')), true);
+});
+
+test('when a round is over, the host is told the winners and can start the next round', async () => {
+  await fresh(720, 780);
+  await go('#host');
+  for (let k = 0; k < 3; k++) {
+    for (let i = 0; i < 40 && !(await page.eval(() => !!document.querySelector('[data-confirm]:not([disabled])'))); i++) await click('nextBtn');
+    await page.eval(() => document.querySelector('[data-confirm]').click());
+  }
+  assert.match(await text('endedText'), /Round over · winners: card \d+, \d+, \d+/);
+  assert.match(await text('endedText'), /Bingo Round 2/);
+  assert.equal(await page.eval(() => document.getElementById('nextBtn').classList.contains('pri')), false);
+  await click('nextRound');
+  assert.match(await text('playlistName'), /Bingo Round 2/);
+  assert.equal(await text('posNo'), '–');
+  assert.equal(await text('winCount'), '0 / 3');
+});

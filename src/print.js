@@ -1,5 +1,5 @@
 // Card rendering shared by the on-screen preview and the printed A4 sheets.
-import { derive, cardsFor, orderFor, CENTER } from './core.js';
+import { derive, cardsFor, orderFor, CENTER } from './core.js?v=dev';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
