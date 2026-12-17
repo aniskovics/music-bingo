@@ -125,10 +125,15 @@ export const measureCells = (selector, minPt) => {
       const node = t.firstChild;
       if (node) {
         let i = 0;
+        // A break right after a hyphen ("Cherry-" / "coloured") is a natural break, so each part is checked on its own.
         for (const w of text.split(' ')) {
-          const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + w.length);
-          const tops = new Set([...r.getClientRects()].map(x => Math.round(x.top)));
-          if (tops.size > 1) out.brokenWords.push(`${w} in "${text}"`);
+          let j = i;
+          for (const part of w.split(/(?<=-)/)) {
+            const r = document.createRange(); r.setStart(node, j); r.setEnd(node, j + part.length);
+            const tops = new Set([...r.getClientRects()].map(x => Math.round(x.top)));
+            if (tops.size > 1) { out.brokenWords.push(`${w} in "${text}"`); break; }
+            j += part.length;
+          }
           i += w.length + 1;
         }
       }
@@ -136,3 +141,16 @@ export const measureCells = (selector, minPt) => {
   }
   return out;
 };
+
+// The songs the browser tests use: the fixture, or a real playlist given as BINGO_SONGS=path (.csv export or .txt).
+export async function fixtureSongs() {
+  const { readFile } = await import('node:fs/promises');
+  const file = process.env.BINGO_SONGS;
+  if (!file) return readFile(new URL('../fixtures/songs.txt', import.meta.url), 'utf8');
+  const text = await readFile(file, 'utf8');
+  if (!/\.csv$/i.test(file)) return text;
+  const { songsFromExport } = await import('../../src/core.js');
+  const r = songsFromExport(text);
+  if (r.error) throw new Error(r.error);
+  return r.text;
+}

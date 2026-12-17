@@ -105,6 +105,19 @@ test('Spotify track names lose remaster and edit suffixes', () => {
   assert.equal(cleanTrackTitle('Smells Like Teen Spirit'), 'Smells Like Teen Spirit');
 });
 
+test('film, soundtrack and bonus-track notes are removed, but real titles with a dash stay', () => {
+  // Real titles from the party playlist.
+  assert.equal(cleanTrackTitle('More Than A Woman - From "Saturday Night Fever" Soundtrack'), 'More Than A Woman');
+  assert.equal(cleanTrackTitle('It Must Have Been Love - From the Film "Pretty Woman"'), 'It Must Have Been Love');
+  assert.equal(cleanTrackTitle('Meitene, Zeltene - Bonus track, 1994'), 'Meitene, Zeltene');
+  assert.equal(cleanTrackTitle('Skyfall - From "Skyfall"'), 'Skyfall');
+  assert.equal(cleanTrackTitle('Bang Bang (My Baby Shot Me Down) - 2005 Remaster'), 'Bang Bang (My Baby Shot Me Down)');
+  assert.equal(cleanTrackTitle('Smoke on the Water - Live in Japan'), 'Smoke on the Water');
+  assert.equal(cleanTrackTitle('Gimme! Gimme! Gimme! (A Man After Midnight)'), 'Gimme! Gimme! Gimme! (A Man After Midnight)');
+  assert.equal(cleanTrackTitle('From Me to You'), 'From Me to You');
+  assert.equal(cleanTrackTitle('Ob-La-Di, Ob-La-Da'), 'Ob-La-Di, Ob-La-Da');
+});
+
 test('playlist links are understood in their common forms', () => {
   assert.equal(playlistId('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1a2b'), '37i9dQZF1DXcBWIGoYBM5M');
   assert.equal(playlistId('https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M'), '37i9dQZF1DXcBWIGoYBM5M');

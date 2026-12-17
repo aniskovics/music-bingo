@@ -100,6 +100,7 @@ export function cleanTrackTitle(name) {
       .replace(/\s*[([](?:feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]\s*$/i, '')
       .replace(/\s*[([][^)\]]*\bremaster(?:ed)?\b[^)\]]*[)\]]\s*$/i, '')
       .replace(/\s+-\s+[^-]*\bremaster(?:ed)?\b.*$/i, '')
+      .replace(/\s+-\s+(?:from\s+(?:the\s+)?(?:film|movie|motion picture|musical|series|soundtrack)?\b|from\s+["“]|bonus\s+track\b|live\s+(?:at|in|from)\b).*$/i, '')
       .replace(/\s+-\s+(?:radio edit|single version|album version|edit|mono|stereo|live|[^-]*\bversion|[^-]*\bmix)\s*$/i, '')
       .trim();
   } while (t !== prev);

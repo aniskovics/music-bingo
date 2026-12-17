@@ -2,7 +2,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { serve, launch, measureCells } from './chrome.js';
+import { fixtureSongs, serve, launch, measureCells } from './chrome.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 let server, chrome, page, songsText;
@@ -11,7 +11,7 @@ before(async () => {
   server = await serve(ROOT);
   chrome = await launch();
   page = chrome.page;
-  songsText = await readFile(new URL('../fixtures/songs.txt', import.meta.url), 'utf8');
+  songsText = await fixtureSongs();
 });
 after(async () => { await chrome?.close(); server?.close(); });
 
