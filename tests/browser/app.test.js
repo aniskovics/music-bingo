@@ -243,7 +243,7 @@ test('the round choices show songs per round, a length estimate, and suggest one
   const r = await page.eval(() => [...document.querySelectorAll('#roundsPick .choice')].map(c => ({
     text: c.textContent.replace(/\s+/g, ' ').trim(), disabled: c.querySelector('input').disabled })));
   // 83 songs: 1 round of 83, 2 of 41–42, 3 of 27–28, 4 of 20 (too few for a 24-square card).
-  assert.match(r[0].text, /83 songs each · ends after about \d+ songs/);
+  assert.match(r[0].text, /83 songs each · about \d+ min a round/);
   assert.match(r[1].text, /2 rounds\s*suggested\s*41–42 songs each/);
   assert.match(r[2].text, /27–28 songs each/);
   assert.match(r[3].text, /too few for a card/);
@@ -279,4 +279,21 @@ test('when a round is over, the host is told the winners and can start the next 
   assert.match(await text('playlistName'), /Bingo Round 2/);
   assert.equal(await text('posNo'), '–');
   assert.equal(await text('winCount'), '0 / 3');
+});
+
+test('the planner turns seconds per song and minutes per round into songs needed', async () => {
+  await fresh(720, 780);
+  const set = (id, v) => page.eval((id, v) => { const i = document.getElementById(id); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, id, v);
+  const needed = async () => +(await text('need')).match(/about (\d+) songs per round/)[1];
+  await set('clip', 45); await set('roundMin', 15);
+  const base = await needed();
+  assert.ok(base >= 45 && base <= 56, `15 min at 45 s: ${base}`);
+  // The fixture has 83 songs and 2 + backup rounds: short of what 15-minute rounds need.
+  assert.match(await text('need'), new RegExp(`so ${base * 3} for 2 \\+ backup\\. You have 83 \\(${base * 3 - 83} short`));
+  await set('roundMin', 25);
+  assert.ok(await needed() > base);
+  await set('clip', 30);
+  assert.ok(await needed() > base);
+  // The host countdown uses the same seconds per song.
+  assert.equal(await page.eval(async () => (await import('/src/core.js')).loadFrom(localStorage).clipSeconds), 30);
 });

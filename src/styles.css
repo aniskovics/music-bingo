@@ -30,6 +30,7 @@ textarea,input,select{font:16px Inter,"Helvetica Neue",Arial,sans-serif;width:10
 input:disabled,textarea:disabled,select:disabled{background:var(--soft);color:var(--mute)}
 textarea{height:300px;resize:vertical;line-height:1.45}
 .row{display:flex;gap:8px}.row input{flex:1}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media(max-width:520px){.three{grid-template-columns:minmax(0,1fr)}}
 .hint{font-size:14px;color:var(--mute);margin-top:8px}
@@ -156,3 +157,4 @@ body[data-view=host] .view{padding-top:12px}
 .played li.skip{text-decoration:line-through;color:var(--mute)}
 #checkOut .card{margin-top:12px}
 #checkOut p{font-weight:800;font-size:20px;margin-top:12px}
+.need{font-size:16px;margin:12px 0 14px;padding:10px 12px;background:var(--soft)}

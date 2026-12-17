@@ -6,7 +6,7 @@ Live until 27 December 2026 at **https://aniskovics.github.io/music-bingo/**. Af
 
 ## How the game works
 
-- **One playlist, split randomly into rounds:** the Songs page shows, for 1, 2, 2 + backup or 3 + backup rounds, the songs per round and roughly how long a round lasts, and suggests one. About 50 songs per round works best. Each round has its own cards, labelled "Round 1 · No. 7", and no song appears in two rounds.
+- **One playlist, split randomly into rounds:** enter seconds per song and minutes per round, and the Songs page says how many songs you need. It also shows, for 1, 2, 2 + backup or 3 + backup rounds, the songs per round and roughly how long a round lasts, and suggests one. About 50 songs per round works best. Each round has its own cards, labelled "Round 1 · No. 7", and no song appears in two rounds.
 - **A round ends when 3 different players have a line** (row, column or diagonal; the centre square counts as marked). Anyone who completes a line on the same song as the 3rd winner also wins.
 - **Spotify plays a playlist per round, in the tool's order:** "Bingo Round 1", "Bingo Round 2", "Bingo Round 3". Nothing connects to Spotify on the night.
 - **The host screen** (made for half a screen next to Spotify) shows the song number, which matches Spotify's # column, plus Now playing and Up next. A countdown (45 s by default) is only a cue: the music never stops by itself. Cards with a line appear automatically, and you confirm each winner when the player calls bingo.

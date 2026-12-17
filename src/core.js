@@ -161,8 +161,8 @@ export function lineResult(card, played) {
 
 const APP = 'music-bingo', VERSION = 1;
 const LOCKED_FIELDS = ['songsText', 'seed', 'rounds'];
-const LIMITS = { rounds: [1, 5], cardsPerRound: [1, 500], players: [1, 500], prizes: [1, 20], clipSeconds: [5, 300] };
-const DEFAULTS = { songsText: '', seed: '', rounds: 3, cardsPerRound: 25, players: 22, prizes: 3, clipSeconds: 45, playlist: '', clientId: '', locked: false, current: 0 };
+const LIMITS = { rounds: [1, 5], cardsPerRound: [1, 500], players: [1, 500], prizes: [1, 20], clipSeconds: [5, 300], roundMinutes: [3, 120] };
+const DEFAULTS = { songsText: '', seed: '', rounds: 3, cardsPerRound: 25, players: 22, prizes: 3, clipSeconds: 45, roundMinutes: 15, playlist: '', clientId: '', locked: false, current: 0 };
 
 const clampInt = (v, [lo, hi], fallback) => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
@@ -426,4 +426,17 @@ export function estimateRound(pool, players, prizes, games = 80) {
   const r = { songs: lengths[Math.floor(lengths.length / 2)], crowded: crowded / games };
   estimates.set(key, r);
   return r;
+}
+
+// The smallest round (in songs) that lasts about `minutes` when each song plays `clipSeconds`.
+export function songsNeeded(minutes, clipSeconds, players, prizes, max = 300) {
+  const target = Math.ceil((minutes * 60) / clipSeconds);
+  let lo = PER_CARD, hi = max;
+  if (estimateRound(lo, players, prizes).songs >= target) return lo;
+  if (estimateRound(hi, players, prizes).songs < target) return hi;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (estimateRound(mid, players, prizes).songs >= target) hi = mid; else lo = mid;
+  }
+  return hi;
 }

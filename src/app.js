@@ -98,7 +98,7 @@ function renderSetup() {
   $('fileBox').classList.toggle('has', d.songs.length > 0);
   $('dropTitle').textContent = d.songs.length ? 'Playlist updated? Drop the new export here' : 'Drop your Exportify file here';
   if (document.activeElement !== $('songs')) $('songs').value = state.songsText;
-  for (const [id, key] of [['seed', 'seed'], ['prizes', 'prizes'], ['players', 'players'], ['cards', 'cardsPerRound']]) {
+  for (const [id, key] of [['seed', 'seed'], ['prizes', 'prizes'], ['players', 'players'], ['cards', 'cardsPerRound'], ['clip', 'clipSeconds'], ['roundMin', 'roundMinutes']]) {
     if (document.activeElement !== $(id)) $(id).value = state[key];
   }
 
@@ -121,25 +121,32 @@ function renderSetup() {
     ...d.problems.map(p => `<li>Line ${p.line}: ${esc(p.text)} · ${reasons[p.reason](p)}</li>`),
   ].join('');
 
-  // Rounds: one choice per option, with songs per round and a length estimate.
-  const n = d.songs.length;
+  // Planner: songs needed for the wanted round length, then one choice per number of rounds.
+  const n = d.songs.length, players = Math.max(1, state.players), prizes = Math.max(1, state.prizes);
+  const mins = songsPlayed => Math.max(1, Math.round(songsPlayed * state.clipSeconds / 60));
+  const per = C.songsNeeded(state.roundMinutes, state.clipSeconds, players, prizes);
+  const total = per * state.rounds, label = ROUND_OPTIONS.find(o => o[0] === state.rounds)?.[1] ?? `${state.rounds} rounds`;
+  $('need').innerHTML = `Needed: about <b>${per} songs per round</b>, so <b>${total}</b> for ${esc(label)}.` +
+    (n ? ` You have ${n}${n < total ? ` (<b>${total - n} short</b>: add songs, or pick the suggested option below)` : ' ✓'}.` : '');
+
   const opts = ROUND_OPTIONS.map(([rounds, label]) => {
-    const per = Math.floor(n / rounds), most = Math.ceil(n / rounds);
-    const est = C.estimateRound(per, Math.max(1, state.players), Math.max(1, state.prizes));
-    return { rounds, label, per, most, est };
+    const few = Math.floor(n / rounds), most = Math.ceil(n / rounds);
+    const est = C.estimateRound(few, players, prizes);
+    return { rounds, label, few, most, est, minutes: est ? mins(est.songs) : 0 };
   });
-  const good = opts.filter(o => o.est && o.per >= 40);
-  const best = (good.find(o => o.rounds === 3) ?? good.find(o => o.rounds === 2) ?? good[good.length - 1] ?? opts[0]).rounds;
+  // Suggested: the option whose rounds come closest to the wanted length (more rounds on a tie).
+  const valid = opts.filter(o => o.est);
+  const best = valid.reduce((b, o) => !b || Math.abs(o.minutes - state.roundMinutes) <= Math.abs(b.minutes - state.roundMinutes) ? o : b, null)?.rounds;
   $('roundsPick').innerHTML = opts.map(o => {
     const detail = !n ? 'Import songs first'
-      : !o.est ? `${o.per} songs per round: too few for a card`
-      : `${o.per === o.most ? o.per : `${o.per}–${o.most}`} songs each · ends after about ${o.est.songs} songs, ${Math.round(o.est.songs / 2)}–${o.est.songs} min`;
+      : !o.est ? `${o.few} songs per round: too few for a card`
+      : `${o.few === o.most ? o.few : `${o.few}–${o.most}`} songs each · about ${o.minutes} min a round`;
     return `<label class="choice ${o.est ? '' : 'bad'}"><input type="radio" name="rounds" value="${o.rounds}" ${o.rounds === state.rounds ? 'checked' : ''} ${lock || !o.est ? 'disabled' : ''}>
-      <span><b>${o.label}</b>${n && o.rounds === best && o.est ? ' <em>suggested</em>' : ''}<small>${detail}</small></span></label>`;
+      <span><b>${o.label}</b>${n && o.rounds === best ? ' <em>suggested</em>' : ''}<small>${detail}</small></span></label>`;
   }).join('');
 }
 
-const setupFields = { songs: 'songsText', seed: 'seed', prizes: 'prizes', players: 'players', cards: 'cardsPerRound' };
+const setupFields = { songs: 'songsText', seed: 'seed', prizes: 'prizes', players: 'players', cards: 'cardsPerRound', clip: 'clipSeconds', roundMin: 'roundMinutes' };
 for (const [id, key] of Object.entries(setupFields)) {
   $(id).addEventListener(id === 'songs' ? 'input' : 'change', e => {
     const v = e.target.type === 'number' ? Number(e.target.value) : e.target.value;

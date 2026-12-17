@@ -44,8 +44,13 @@
 
   <div class="step">
     <h2>Rounds</h2>
+    <div class="two plan">
+      <div><label for="clip">Seconds per song</label><input id="clip" type="number" min="5" max="300" step="5" inputmode="numeric"></div>
+      <div><label for="roundMin">Minutes per round</label><input id="roundMin" type="number" min="3" max="120" inputmode="numeric"></div>
+    </div>
+    <p id="need" class="need"></p>
     <div id="roundsPick" class="choices" role="radiogroup" aria-label="Rounds"></div>
-    <p class="hint">Each round gets its own songs, cards and Spotify playlist. Round length assumes 30–60 s per song.</p>
+    <p class="hint">Each round gets its own songs, cards and Spotify playlist. It ends when the winners are in, so lengths are estimates.</p>
   </div>
 
   <div class="step">

@@ -24,3 +24,33 @@ test('more winners or fewer players make a round longer', () => {
 test('a round too small for a card has no estimate', () => {
   assert.equal(estimateRound(20, 22, 3), null);
 });
+
+/* ---- Planner: how many songs a round needs ---- */
+import { songsNeeded, newGame, reduce } from '../../src/core.js';
+
+test('a round of 15 minutes at 45 s per song needs a pool whose round lasts about 20 songs', () => {
+  const n = songsNeeded(15, 45, 22, 3);
+  assert.ok(n >= 45 && n <= 56, `pool ${n}`);          // 20 songs played ≈ a pool of about 50
+  const r = estimateRound(n, 22, 3);
+  assert.ok(r.songs >= 20 && r.songs <= 22, `round lasts ${r.songs} songs`);
+});
+
+test('longer rounds or shorter clips need more songs', () => {
+  assert.ok(songsNeeded(25, 45, 22, 3) > songsNeeded(15, 45, 22, 3));
+  assert.ok(songsNeeded(15, 30, 22, 3) > songsNeeded(15, 60, 22, 3));
+});
+
+test('very short rounds need at least one card of songs; very long ones are capped', () => {
+  assert.equal(songsNeeded(1, 60, 22, 3), 24);
+  assert.equal(songsNeeded(600, 5, 22, 3), 300);
+});
+
+test('round length is a game setting with a sensible default, and can change after printing', () => {
+  const s = newGame({ songsText: [...Array(60)].map((_, i) => `S${i} - A`).join('\n') });
+  assert.equal(s.roundMinutes, 15);
+  assert.equal(reduce(s, { type: 'setup', patch: { roundMinutes: 999 } }).state.roundMinutes, 120);
+  const locked = reduce(s, { type: 'lock' }).state;
+  const r = reduce(locked, { type: 'setup', patch: { roundMinutes: 20, clipSeconds: 30 } });
+  assert.equal(r.error, undefined);
+  assert.deepEqual([r.state.roundMinutes, r.state.clipSeconds], [20, 30]);
+});
