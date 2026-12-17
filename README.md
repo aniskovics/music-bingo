@@ -49,4 +49,5 @@ The tests sit at five seams: song list → songs; songs + code + round → cards
 ## Expiry
 
 - `.github/workflows/pages.yml` republishes daily and switches to `ended.html` from 27 Dec 2026 (UTC).
-- `scripts/delete-repo.sh`, run by a launchd job on the owner's Mac from 27 Dec, checks that this folder holds everything on GitHub, then deletes the repository.
+- `scripts/install-expiry.sh` (already run) copies `scripts/delete-repo.sh` to `~/Library/Application Support/music-bingo/` and runs it daily with launchd. macOS doesn't let background jobs read Downloads, so the script never touches this folder. From 27 Dec it compares GitHub's latest commit with the last commit pushed from here (recorded by a pre-push hook), and deletes the repository only if they match. Log: `~/Library/Application Support/music-bingo/delete-repo.log`.
+- Deleting needs one extra GitHub permission, granted once with `gh auth refresh -h github.com -s delete_repo`.

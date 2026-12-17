@@ -1,42 +1,40 @@
 #!/bin/bash
-# Deletes the music-bingo repository from GitHub on/after 27 Dec 2026, keeping this folder as the only copy.
-# Run daily by launchd (see scripts/install-expiry.sh). Safe to run any time: before the date it does nothing.
+# Deletes the music-bingo repository from GitHub on/after 27 Dec 2026. The project folder is the only copy kept.
+# Installed by scripts/install-expiry.sh into ~/Library/Application Support/music-bingo and run daily by launchd.
+# It never reads the project folder (macOS blocks background jobs from Downloads). Instead it compares
+# GitHub's latest commit with the commit last pushed from the folder (recorded by a pre-push hook),
+# and refuses to delete if GitHub has anything the folder does not.
 set -u
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-DIR="$(cd "$(dirname "$0")/.." && pwd)"
+HOME_DIR="$HOME/Library/Application Support/music-bingo"
 REPO="aniskovics/music-bingo"
 LABEL="com.music-bingo.delete-repo"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-exec >>"$DIR/scripts/delete-repo.log" 2>&1
+exec >>"$HOME_DIR/delete-repo.log" 2>&1
 echo "== $(date)"
 
-[ "$(date +%Y%m%d)" -ge 20261227 ] || { echo "Not yet (runs from 27 Dec 2026)."; exit 0; }
+notify() { osascript -e "display notification \"$1\" with title \"Music bingo\"" 2>/dev/null; }
+finish() { rm -f "$PLIST"; echo "Removing the daily job."; launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null; }
 
-finish() {
-  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
-  rm -f "$PLIST"
-  echo "Removed the daily job."
-}
+[ "$(date +%Y%m%d)" -ge 20261227 ] || { echo "Not yet (acts from 27 Dec 2026)."; exit 0; }
 
-if ! gh repo view "$REPO" >/dev/null 2>&1; then
-  echo "Repository already gone (or GitHub unreachable: will check again tomorrow)."
-  gh api user >/dev/null 2>&1 && finish
-  exit 0
+gh api user >/dev/null 2>&1 || { echo "GitHub unreachable or not logged in; trying again tomorrow."; exit 1; }
+if ! gh repo view "$REPO" >/dev/null 2>&1; then echo "Repository already gone."; finish; exit 0; fi
+
+remote=$(gh api "repos/$REPO/commits/main" --jq .sha 2>/dev/null)
+local_sha=$(cat "$HOME_DIR/pushed-sha" 2>/dev/null)
+if [ -z "$remote" ] || [ "$remote" != "$local_sha" ]; then
+  echo "GitHub main ($remote) is not the last commit pushed from the project folder ($local_sha). NOT deleting."
+  notify "Not deleted: GitHub has changes the local folder may not have. Pull them, then push."
+  exit 1
 fi
-
-cd "$DIR" || exit 1
-git fetch origin || { echo "Could not reach GitHub, trying again tomorrow."; exit 1; }
-if ! git merge-base --is-ancestor origin/main HEAD; then
-  git pull --ff-only origin main || { echo "GitHub has changes this folder can't take automatically. NOT deleting."; exit 1; }
-fi
-git merge-base --is-ancestor origin/main HEAD || { echo "Local copy incomplete. NOT deleting."; exit 1; }
 
 if gh repo delete "$REPO" --yes; then
-  echo "Deleted $REPO from GitHub. Local copy kept in $DIR."
-  osascript -e 'display notification "Deleted from GitHub. The local copy is kept." with title "Music bingo"' 2>/dev/null
+  echo "Deleted $REPO from GitHub. The project folder is the only copy."
+  notify "music-bingo deleted from GitHub. The local copy is kept."
   finish
 else
-  echo "Delete failed. Run once: gh auth refresh -h github.com -s delete_repo"
-  osascript -e 'display notification "Could not delete music-bingo from GitHub: run gh auth refresh -s delete_repo" with title "Music bingo"' 2>/dev/null
+  echo "Delete failed. Run once in Terminal: gh auth refresh -h github.com -s delete_repo"
+  notify "Could not delete music-bingo from GitHub. Run: gh auth refresh -h github.com -s delete_repo"
   exit 1
 fi

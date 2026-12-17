@@ -4,4 +4,3 @@ node_modules/
 # Personal downloads kept in this folder, not part of the tool
 ae1d8d6d-*.html
 *.local.*
-scripts/delete-repo.log
