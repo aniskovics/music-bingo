@@ -1,0 +1,51 @@
+name: Test and publish
+
+# Publishes the tool to GitHub Pages. From 27 Dec 2026 (UTC) it publishes a short
+# "game has ended" page instead, so the tool goes offline even if nobody is around.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '5 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  EXPIRES: '20261227'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Core tests
+        run: npm test
+      - name: Build site
+        run: |
+          mkdir -p _site
+          if [ "$(date -u +%Y%m%d)" -ge "$EXPIRES" ]; then
+            cp ended.html _site/index.html
+          else
+            cp -r index.html src _site/
+          fi
+          cp ended.html _site/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

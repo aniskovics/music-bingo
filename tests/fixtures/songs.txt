@@ -1,0 +1,84 @@
+# Test playlist: real song titles, including the hardest ones to fit in a square
+Bohemian Rhapsody - Queen
+Billie Jean - Michael Jackson
+Like a Prayer - Madonna
+Smells Like Teen Spirit - Nirvana
+Hey Jude - The Beatles
+Dancing Queen - ABBA
+Rolling in the Deep - Adele
+Uptown Funk - Mark Ronson, Bruno Mars
+Wonderwall - Oasis
+Shake It Off - Taylor Swift
+Mr. Brightside - The Killers
+Sweet Child O' Mine - Guns N' Roses
+I Will Survive - Gloria Gaynor
+Hotel California - Eagles
+Bad Guy - Billie Eilish
+Seven Nation Army - The White Stripes
+Africa - Toto
+Toxic - Britney Spears
+Don't Stop Believin' - Journey
+Crazy in Love - Beyoncé, JAY-Z
+Livin' on a Prayer - Bon Jovi
+Superstition - Stevie Wonder
+Purple Rain - Prince
+Wannabe - Spice Girls
+Blinding Lights - The Weeknd
+Take On Me - a-ha
+Hips Don't Lie - Shakira
+Respect - Aretha Franklin
+September - Earth, Wind & Fire
+Umbrella - Rihanna
+Girls Just Want to Have Fun - Cyndi Lauper
+Mamma Mia - ABBA
+Yellow - Coldplay
+Valerie - Amy Winehouse
+Get Lucky - Daft Punk
+Stayin' Alive - Bee Gees
+Back in Black - AC/DC
+Thriller - Michael Jackson
+Viva la Vida - Coldplay
+Poker Face - Lady Gaga
+Believe - Cher
+Somebody That I Used to Know - Gotye
+Hey Ya! - OutKast
+Losing My Religion - R.E.M.
+Shape of You - Ed Sheeran
+Waterloo - ABBA
+Rocket Man - Elton John
+Levitating - Dua Lipa
+Wake Me Up - Avicii
+I Wanna Dance with Somebody (Who Loves Me) - Whitney Houston
+Song 2 - Blur
+Can't Stop the Feeling! - Justin Timberlake
+Bad Romance - Lady Gaga
+Karma Chameleon - Culture Club
+Sweet Caroline - Neil Diamond
+Material Girl - Madonna
+Supercalifragilisticexpialidocious - Julie Andrews
+Total Eclipse of the Heart - Bonnie Tyler
+(I Can't Get No) Satisfaction - The Rolling Stones
+Don't You (Forget About Me) - Simple Minds
+Ain't No Mountain High Enough - Marvin Gaye, Tammi Terrell
+Everybody (Backstreet's Back) - Backstreet Boys
+Never Gonna Give You Up - Rick Astley
+Hello - Adele
+Hello - Lionel Richie
+Un-Break My Heart - Toni Braxton
+Teenage Dirtbag - Wheatus
+Zombie - The Cranberries
+Vogue - Madonna
+Gangsta's Paradise - Coolio, L.V.
+Tainted Love - Soft Cell
+Rasputin - Boney M.
+99 Luftballons - Nena
+Du hast - Rammstein
+Despacito - Luis Fonsi, Daddy Yankee
+Ella, elle l'a - France Gall
+Kiss from a Rose - Seal
+Heroes - David Bowie
+Chandelier - Sia
+Anti-Hero - Taylor Swift
+Mr. Blue Sky - Electric Light Orchestra
+Unbelievable - EMF
+Running Up That Hill (A Deal with God) - Kate Bush
