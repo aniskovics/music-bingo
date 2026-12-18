@@ -42,7 +42,7 @@ test('every card of every round is printed, two per A4 sheet, plus a host sheet 
   assert.equal(r.cards[0], 'Round 1 · No. 1');
   assert.equal(r.cards[24], 'Round 1 · No. 25');
   assert.equal(r.cards[25], 'Round 2 · No. 1');
-  assert.deepEqual(r.hosts, ['Host sheet · Round 1', 'Host sheet · Round 2', 'Host sheet · Round 3 (backup)']);
+  assert.deepEqual(r.hosts, ['Host sheet · Round 1', 'Host sheet · Round 2', 'Host sheet · Round 3']);
 });
 
 test('sheets are exactly A4 and each card stays at least 6 mm clear of the cut line and edges', async () => {

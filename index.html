@@ -11,167 +11,18 @@
 </head>
 <body>
 <header>
-  <div class="wrap top">
-    <h1>Music bingo</h1>
-    <nav id="nav" aria-label="Steps">
-      <a href="#setup" id="navSetup">1 Songs</a>
-      <a href="#print" id="navPrint">2 Prepare</a>
-      <a href="#host" id="navHost">3 Host</a>
-    </nav>
-  </div>
+  <nav id="nav" aria-label="Steps">
+    <a href="#setup" id="navSetup">1 Songs</a>
+    <a href="#print" id="navPrint">2 Prepare</a>
+    <a href="#host" id="navHost">3 Game</a>
+  </nav>
 </header>
-<p id="toast" role="status" hidden></p>
 
+<!-- Each step is drawn by src/app.js. Made for half a laptop screen, next to the Spotify app. -->
 <main>
-<!-- 1 SONGS -->
-<section id="setup" class="view wrap narrow">
-  <p class="intro" id="intro">Turn a Spotify playlist into printed bingo cards, then host the game next to Spotify. Three steps: <b>Songs</b>, <b>Prepare</b>, <b>Host</b>. Everything is saved in this browser, so prepare and host on the same laptop.</p>
-  <p class="lock" id="lockNote" hidden>Songs and rounds are now fixed, because cards are printed or playlists made. <button type="button" id="unlock" class="link">Change anyway</button></p>
-
-  <div class="step">
-    <h2>Your playlist</h2>
-    <div id="fileBox" class="drop-zone">
-      <p class="big-s" id="dropTitle">Get the songs from your Spotify playlist</p>
-      <ol class="steps">
-        <li>Open <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a> (free) and log in with Spotify.</li>
-        <li>Click <b>Export</b> next to your playlist. A file downloads.</li>
-        <li>Drop that file on this page, or <label class="btn inline" for="csvFile">choose the file</label></li>
-      </ol>
-      <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
-    </div>
-    <div id="summary" class="summary"></div>
-    <ul id="problems" class="problems"></ul>
-  </div>
-
-  <div class="step">
-    <h2>Rounds</h2>
-    <div class="two plan">
-      <div><label for="clip">Seconds per song</label><input id="clip" type="number" min="5" max="300" step="5" inputmode="numeric"></div>
-      <div><label for="roundMin">Minutes per round</label><input id="roundMin" type="number" min="3" max="120" inputmode="numeric"></div>
-    </div>
-    <p id="need" class="need"></p>
-    <div id="roundsPick" class="choices" role="radiogroup" aria-label="Rounds"></div>
-    <p class="hint">Each round gets its own songs, cards and Spotify playlist. It ends when the winners are in, so lengths are estimates.</p>
-  </div>
-
-  <div class="step">
-    <h2>Players</h2>
-    <div class="two">
-      <div><label for="players">Players</label><input id="players" type="number" min="1" max="500" inputmode="numeric"></div>
-      <div><label for="prizes">Winners per round</label><input id="prizes" type="number" min="1" max="20" inputmode="numeric"></div>
-    </div>
-    <p class="hint" id="cardsNote"></p>
-  </div>
-
-  <details class="step">
-    <summary>Fix a song title</summary>
-    <label for="songs" class="gap-s">Songs, one per line</label>
-    <textarea id="songs" spellcheck="false" placeholder="Bohemian Rhapsody - Queen | spotify:track:…"></textarea>
-    <p class="hint">Change a title if it reads badly on the cards. Keep the part after “|”: it links the song to Spotify.</p>
-  </details>
-
-  <div class="foot"><a class="btn pri" href="#print">Next: Prepare →</a></div>
-</section>
-
-<!-- 2 PREPARE -->
-<section id="print" class="view wrap narrow">
-  <p class="hint lead" id="prepProgress"></p>
-
-  <div class="step" id="stepLists">
-    <div class="stephead"><h2>1 · Spotify playlists</h2><span class="tag" id="tagLists"></span></div>
-    <p class="hint">One playlist per round, in the <b>Spotify app on this computer</b> (the website can't paste songs):</p>
-    <ol class="steps">
-      <li>Click <b>Copy</b> below.</li>
-      <li>In Spotify: <b>+</b> → <b>Create playlist</b>, name it as shown.</li>
-      <li>Click inside the empty playlist and press <b>Cmd+V</b> (Windows: Ctrl+V).</li>
-      <li>Check the song count matches, then tick it off here.</li>
-    </ol>
-    <div id="links"></div>
-  </div>
-
-  <div class="step" id="stepPrint">
-    <div class="stephead"><h2>2 · Print and cut</h2><span class="tag" id="tagPrint"></span></div>
-    <div id="printRounds" class="checks"></div>
-    <div class="btns"><button type="button" class="pri" id="printBtn">Open printable cards</button></div>
-    <p class="hint">In the print window choose A4, scale 100%, margins None. Two cards per sheet: cut once along the dashed line. Each round ends with a list of its songs, as a paper backup.</p>
-  </div>
-
-  <div class="step" id="stepMove">
-    <div class="stephead"><h2>3 · Backup</h2><span class="tag" id="tagMove"></span></div>
-    <p class="hint">Optional. Save a backup file in case this browser is cleared, or to host from another laptop: open this site there and load the file.</p>
-    <div class="btns">
-      <button type="button" id="exportBtn">Save backup</button>
-      <label class="btn" for="importFile">Load backup</label><input id="importFile" type="file" accept=".json,application/json" hidden>
-    </div>
-  </div>
-
-  <div class="step">
-    <h2>The cards</h2>
-    <p class="hint">Card 1 of each round, as printed.</p>
-    <div id="previews" class="cards"></div>
-  </div>
-
-  <div class="foot"><a class="btn pri" href="#host">Start hosting →</a></div>
-</section>
-
-<!-- 3 HOST: made for half a laptop screen, next to Spotify -->
-<section id="host" class="view wrap">
-  <div class="hostgrid">
-    <div class="stage">
-      <div class="hostbar">
-        <div id="roundTabs" class="tabs" role="tablist"></div>
-        <div class="score"><b id="winCount">0 / 3</b><span>winners</span></div>
-      </div>
-      <p class="sync" id="playlistName"></p>
-
-      <div id="ended" class="ended" hidden>
-        <p id="endedText"></p>
-        <button type="button" id="nextRound" class="inv">Start next round →</button>
-      </div>
-
-      <div class="now">
-        <div class="pos" title="Same as the # in Spotify"><span id="posNo">–</span><small id="posOf"></small></div>
-        <div class="nowtext">
-          <p id="nowTitle" class="big">Press Next to start</p>
-          <p id="nowArtist" class="artist"></p>
-        </div>
-      </div>
-      <div class="timer" aria-hidden="true"><div id="timerBar"></div></div>
-      <p id="timerText" class="hint"></p>
-
-      <div class="controls">
-        <button type="button" class="pri xl" id="nextBtn">Next song <kbd>Space</kbd></button>
-        <button type="button" id="backBtn">Undo</button>
-        <button type="button" id="skipBtn">Couldn't play</button>
-      </div>
-      <p class="upnext"><span class="label">Up next</span> <span id="upNext"></span></p>
-      <p class="hint keys">Each song: ⏭ on the keyboard for Spotify, then Space here. Keep this window in front so Space doesn't pause Spotify.</p>
-    </div>
-
-    <div class="calls">
-      <h2>Bingo calls</h2>
-      <div id="winners"></div>
-      <div id="candidates"></div>
-      <div class="f">
-        <label for="checkNo">Check a card</label>
-        <input id="checkNo" type="number" min="1" inputmode="numeric" placeholder="Card number, e.g. 7">
-        <div id="checkOut"></div>
-      </div>
-      <details class="f">
-        <summary>More</summary>
-        <label for="playersIn" class="gap-s">Players with cards</label>
-        <input id="playersIn" type="number" min="1" inputmode="numeric">
-        <p class="hint">Cards 1 up to this number are watched for lines. Raise it when you hand out a spare.</p>
-        <label for="pick" class="gap-s">Play a song out of order</label>
-        <div class="row"><input id="pick" list="pickList" placeholder="Start typing a title"><button type="button" id="pickBtn">Play</button></div>
-        <datalist id="pickList"></datalist>
-        <p class="hint">Only if you play it in Spotify too; the numbers then stop matching Spotify's.</p>
-        <p class="label gap-s">Played so far</p>
-        <ol id="playedList" class="played"></ol>
-      </details>
-    </div>
-  </div>
-</section>
+  <section id="setup" class="view wrap narrow" aria-label="1 Songs"></section>
+  <section id="print" class="view wrap narrow" aria-label="2 Prepare"></section>
+  <section id="host" class="view wrap narrow" aria-label="3 Game"></section>
 </main>
 
 <script type="module" src="src/app.js?v=dev"></script>

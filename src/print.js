@@ -3,7 +3,7 @@ import { derive, cardsFor, orderFor, CENTER } from './core.js?v=dev';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export const roundName = (r, rounds) => (rounds >= 3 && r === rounds - 1 ? `Round ${r + 1} (backup)` : `Round ${r + 1}`);
+export const roundName = r => `Round ${r + 1}`;
 
 // One card. marks: optional Set of song indices to show as played.
 export function cardHTML(card, songs, { round, number, marks, won } = {}) {
