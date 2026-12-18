@@ -145,3 +145,7 @@ kbd{font:700 15px/1.3 Inter,Arial,sans-serif;border:1px solid var(--ink);border-
 .wins span.got{border-style:solid;background:var(--ink);color:var(--bg)}
 .far{margin-top:28px}
 input#checkNo.mid{font-size:24px;height:48px}
+.gamefile{font-size:13px;color:var(--mute);margin-top:40px}
+.gamefile .link{font-size:13px}
+.gamefile label.link{text-decoration:underline;cursor:pointer}
+.gamefile .link{white-space:nowrap}

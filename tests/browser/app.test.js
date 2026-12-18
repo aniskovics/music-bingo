@@ -188,6 +188,94 @@ test('once cards are printed, the songs page explains the lock next to the playl
   assert.equal(await exists('[data-copy="0"]'), true, 'playlists need making again');
 });
 
+/* ---- Game file (small links at the bottom of 1 Songs) ---- */
+
+// Catches the downloaded file's text instead of saving it.
+const download = async () => {
+  await page.eval(() => {
+    window.downloaded = null;
+    HTMLAnchorElement.prototype.click = function () { if (this.download) fetch(this.href).then(r => r.text()).then(t => { window.downloaded = { name: this.download, text: t }; }); };
+  });
+  await click('#saveGame');
+  await page.until(() => !!window.downloaded);
+  return page.eval(() => window.downloaded);
+};
+async function openGame(content) {
+  await page.eval(content => {
+    const dt = new DataTransfer(); dt.items.add(new File([content], 'game.json', { type: 'application/json' }));
+    const input = document.getElementById('gameFile'); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, content);
+  await new Promise(r => setTimeout(r, 300));
+}
+
+test('game file links are small, at the bottom of Songs, and only offer a download once there is a game', async () => {
+  await empty();
+  assert.equal(await exists('#saveGame'), false);
+  assert.equal(await exists('label[for="gameFile"]'), true);
+  await dropFile('playlist.csv', exportCsv());
+  await page.until(() => /83 songs/.test(document.getElementById('verdict')?.textContent ?? ''));
+  const r = await page.eval(() => {
+    const g = document.querySelector('.gamefile'), last = document.querySelector('#setup').lastElementChild;
+    return { last: g === last, acc: !!g.querySelector('.acc'), small: parseFloat(getComputedStyle(g).fontSize) <= 14, save: !!g.querySelector('#saveGame') };
+  });
+  assert.deepEqual(r, { last: true, acc: false, small: true, save: true });
+});
+
+test('a game file carries the game to another browser: songs, cards, played songs, winners and preparation', async () => {
+  await prepared();
+  await click('#startBtn');
+  for (let i = 0; i < 5; i++) await key('ArrowRight');
+  await click('#skipBtn');
+  await go('#setup');
+  const before = await state();
+  const file = await download();
+  assert.match(file.name, /^music-bingo-game-.+\.json$/);
+  await empty();
+  await openGame(file.text);
+  const after = await state();
+  assert.equal(after.seed, before.seed);
+  assert.equal(after.songsText, before.songsText);
+  assert.deepEqual(after.play, before.play);
+  assert.equal(await page.eval(() => document.getElementById('navHost').classList.contains('shut')), false, 'playlists made and cards printed come along');
+  await go('#host');
+  assert.equal(await at(), 6);
+  assert.match(await text('#songWindow .now'), /Didn’t play/);
+});
+
+test('a wrong game file is refused and the current game is kept', async () => {
+  await songs();
+  const before = await state();
+  await openGame('{"hello":1}');
+  assert.match(await text('#toast'), /not a music bingo game file/i);
+  assert.deepEqual(await state(), before);
+});
+
+test('opening a game file over another game asks first', async () => {
+  await songs();
+  const file = await download();
+  await songs();
+  const other = await state();
+  await page.eval(() => { window.confirm = () => false; });
+  await openGame(file.text);
+  assert.equal((await state()).seed, other.seed, 'kept when the host says no');
+  await page.eval(() => { window.confirm = () => true; });
+  await openGame(file.text);
+  assert.equal((await state()).seed, JSON.parse(file.text).seed);
+});
+
+test('an older copy of the same game does not roll back progress unless the host agrees', async () => {
+  await prepared();
+  await go('#setup');
+  const file = await download();
+  await go('#host');
+  await click('#startBtn');
+  for (let i = 0; i < 5; i++) await key('ArrowRight');
+  await go('#setup');
+  await page.eval(() => { window.confirm = () => false; });
+  await openGame(file.text);
+  assert.equal(await at(), 6, 'progress kept');
+});
+
 /* ---- 3 Game ---- */
 
 test('a round starts with a checklist: cards, the playlist with shuffle off, the first song', async () => {

@@ -103,7 +103,11 @@ function Songs() {
         <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
       </div>`}
     </div>
-    ${p.have ? `<div class="foot"><a class="btn ${songsOk() ? 'acc' : 'pri'}" id="toPrepare" href="#print">Next: Prepare →</a></div>` : ''}`;
+    ${p.have ? `<div class="foot"><a class="btn ${songsOk() ? 'acc' : 'pri'}" id="toPrepare" href="#print">Next: Prepare →</a></div>` : ''}
+    <p class="gamefile">Moving to another laptop?
+      ${p.have ? '<button type="button" class="link" id="saveGame">Download game file</button> ·' : ''}
+      <label class="link" for="gameFile">Open a game file</label>
+      <input id="gameFile" type="file" accept=".json,application/json" hidden></p>`;
 }
 
 async function importFile(file) {
@@ -255,6 +259,29 @@ const VIEWS = ['setup', 'print', 'host'];
 const view = () => VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'setup';
 
 let toastTimer;
+/* Game file: the game plus the preparation progress, to carry it to another laptop. */
+function saveGameFile() {
+  const data = { ...JSON.parse(C.serialize(state)), prep: prep() };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: `music-bingo-game-${state.seed}.json` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+async function openGameFile(file) {
+  if (!file) return;
+  const text = await file.text(), r = C.restore(text);
+  if (!r.ok) { toast(r.error); return; }
+  // Never replace a game in progress without asking.
+  if (songs().length && !confirm('Replace the game on this laptop, and its progress, with the one in this file?')) return;
+  let p = {};
+  try { p = JSON.parse(text).prep || {}; } catch {}
+  const bools = a => Array.isArray(a) ? a.map(x => x === true) : [];
+  state = r.state; C.saveTo(localStorage, state);
+  setPrep({ lists: bools(p.lists), copied: bools(p.copied), opened: p.opened === true, printed: p.printed === true });
+  anyway = false;
+  render();
+  toast(`Game opened: ${songs().length} songs.`);
+}
 function toast(text) {
   let t = $('toast');
   if (!t) { t = document.createElement('p'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
@@ -293,6 +320,7 @@ document.addEventListener('click', e => {
   // Songs
   if (d.rounds) { const err = save({ rounds: +d.rounds }); if (err) toast(ERRORS[err] ?? err); }
   if (id === 'settingsBtn') cog = !cog;
+  if (id === 'saveGame') { saveGameFile(); return; }
   if (id === 'unlock') { act({ type: 'unlock' }); setPrep(PREP0()); anyway = false; }
   // Prepare
   if (d.copy) { copy(+d.copy); return; }
@@ -322,6 +350,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target, v = Number(t.value);
   if (t.id === 'csvFile') { importFile(t.files[0]); t.value = ''; return; }
+  if (t.id === 'gameFile') { openGameFile(t.files[0]); t.value = ''; return; }
   let err = null;
   // Cards follow the players (3 spares) until the cards are printed.
   if (t.id === 'players') err = save(state.locked ? { players: v } : { players: v, cardsPerRound: Math.max(1, Math.round(v) || 1) + 3 });
