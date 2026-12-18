@@ -1,7 +1,7 @@
 // How long a round lasts, so the host can choose the number of rounds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateRound } from '../../src/core.js';
+import { estimateRound, roundsFit } from '../../src/core.js';
 
 test('the same inputs always give the same estimate', () => {
   assert.deepEqual(estimateRound(41, 22, 3), estimateRound(41, 22, 3));
@@ -53,4 +53,13 @@ test('round length is a game setting with a sensible default, and can change aft
   const r = reduce(locked, { type: 'setup', patch: { roundMinutes: 20, clipSeconds: 30 } });
   assert.equal(r.error, undefined);
   assert.deepEqual([r.state.roundMinutes, r.state.clipSeconds], [20, 30]);
+});
+
+test('a playlist fits the most rounds that still get 40 songs each, at most 3', () => {
+  assert.equal(roundsFit(39), 0);
+  assert.equal(roundsFit(40), 1);
+  assert.equal(roundsFit(83), 2);
+  assert.equal(roundsFit(119), 2);
+  assert.equal(roundsFit(120), 3);
+  assert.equal(roundsFit(400), 3);
 });

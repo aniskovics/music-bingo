@@ -93,3 +93,16 @@ test('round links do not change once the game has been played or locked', () => 
   s = reduce(reduce(s, { type: 'lock' }).state, { type: 'next' }).state;
   assert.equal(roundLinks(s, 0).text, before);
 });
+
+test('Exportify escapes a comma inside an artist name; the card shows the plain comma', () => {
+  // Seen in a real export: "Black Country\, New Road" is one band, next to a list of artists.
+  const csv = [
+    '"Track URI","Track Name","Artist Name(s)"',
+    `"spotify:track:${ID('A')}","Concorde","Black Country\\, New Road"`,
+    `"spotify:track:${ID('B')}","Duet","Black Country\\, New Road,Someone Else"`,
+  ].join('\n');
+  assert.equal(songsFromExport(csv).text, [
+    `Concorde - Black Country, New Road | spotify:track:${ID('A')}`,
+    `Duet - Black Country, New Road, Someone Else | spotify:track:${ID('B')}`,
+  ].join('\n'));
+});

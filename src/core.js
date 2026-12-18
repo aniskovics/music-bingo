@@ -301,6 +301,12 @@ export function reduce(state, a = {}) {
       if (!last || last.skipped) return fail(state, 'nothing-to-skip');
       last.skipped = true; return { state: s };
     }
+    case 'mark': {
+      // Marks a song already reached (step 1..n) as not played, or as played again.
+      const e = round().played[a.step - 1];
+      if (!Number.isInteger(a.step) || !e) return fail(state, 'not-played-yet');
+      e.skipped = !!a.skipped; return { state: s };
+    }
     case 'back':
       if (!round().played.length) return fail(state, 'nothing-to-undo');
       round().played.pop(); return { state: s };
@@ -388,7 +394,8 @@ export function songsFromExport(text) {
     }
     const title = cleanTrackTitle(cell('title')).replace(/\|/g, '/');
     if (!title) { skipped.push({ row, reason: 'empty' }); return; }
-    const artist = cell('artist').replace(/\|/g, '/').replace(/\s*,\s*/g, ', ');
+    // Artists are separated by commas; Exportify writes a comma inside one name as "\,".
+    const artist = cell('artist').replace(/\|/g, '/').split(/(?<!\\),/).map(x => x.replace(/\\,/g, ',').trim()).filter(Boolean).join(', ');
     lines.push(`${title}${artist ? ` - ${artist}` : ''}${uri ? ` | ${uri}` : ''}`);
   });
   return { text: lines.join('\n'), count: lines.length, skipped };
@@ -433,6 +440,10 @@ export function estimateRound(pool, players, prizes, games = 80) {
 }
 
 // The smallest round (in songs) that lasts about `minutes` when each song plays `clipSeconds`.
+// The most rounds (at most 3) a playlist fills with 40+ songs each; fewer songs per round
+// and many players share most songs, so several win at once. 0 when even one round is short.
+export const roundsFit = count => [3, 2, 1].find(r => Math.floor(count / r) >= 40) ?? 0;
+
 export function songsNeeded(minutes, clipSeconds, players, prizes, max = 300) {
   const target = Math.ceil((minutes * 60) / clipSeconds);
   let lo = PER_CARD, hi = max;

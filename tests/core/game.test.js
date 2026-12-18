@@ -329,3 +329,33 @@ test('a browser that blocks storage does not break the game', () => {
   assert.equal(loadFrom(broken), null);
   assert.equal(loadFrom(null), null);
 });
+
+/* ---- Marking an earlier song as not played (the full song list in Game) ---- */
+
+test('an earlier song can be marked as not played, and back, without moving the current song', () => {
+  let s = run(game({ rounds: 1 }), ...Array(6).fill({ type: 'next' }));
+  const fifth = s.play[0].played[4].song;
+  s = run(s, { type: 'mark', step: 5, skipped: true });
+  assert.equal(s.play[0].played.length, 6, 'still on song 6');
+  assert.ok(!status(s).played.includes(fifth), 'song 5 no longer counts');
+  assert.ok(status(s).skipped.includes(fifth));
+  s = run(s, { type: 'mark', step: 5, skipped: false });
+  assert.ok(status(s).played.includes(fifth), 'song 5 counts again');
+});
+
+test('only songs already reached can be marked', () => {
+  const s = run(game({ rounds: 1 }), { type: 'next' }, { type: 'next' });
+  assert.equal(reduce(s, { type: 'mark', step: 3, skipped: true }).error, 'not-played-yet');
+  assert.equal(reduce(s, { type: 'mark', step: 0, skipped: true }).error, 'not-played-yet');
+});
+
+test('marking a song as not played can take away a line, and the winner stops counting', () => {
+  let s = game({ rounds: 1, players: 1, cardsPerRound: 1, prizes: 1 });
+  const card = cardsFor(s, 0)[0], row = [0, 1, 2, 3, 4].map(i => card[i]);
+  s = playAll(s, row);
+  s = run(s, { type: 'confirm', card: 1 });
+  assert.equal(status(s).ended, true);
+  s = run(s, { type: 'mark', step: 3, skipped: true });
+  assert.equal(status(s).ended, false);
+  assert.equal(status(s).winners[0].valid, false);
+});
