@@ -91,18 +91,22 @@ export function playlistId(text) {
   return /^[A-Za-z0-9]{22}$/.test(t) ? t : null;
 }
 
-// "Hey Jude - Remastered 2015" -> "Hey Jude". Only strips well-known release suffixes.
+// "Hey Jude - Remastered 2015" -> "Hey Jude". Only strips release notes, never parts of
+// the title: a note is a trailing " - …" or bracket that names a release, not the song.
+const NOTE_WORDS = String.raw`remaster(?:ed)?|remix|mix|edit|version|acoustic|instrumental|explicit|demo|mono|stereo|`
+  + String.raw`unreleased|re-?recorded|recorded|recording|revisited|sessions?|soundtrack|ao vivo|en vivo|en directo|bande originale|bonus track`;
+// Text after the last spaced dash; hyphens inside words ("A-Trak") are not separators.
+const SEG = String.raw`(?:(?!\s[-–—]\s).)*`;
+const DASH_NOTE = new RegExp(String.raw`\s+[-–—]\s+(?:(?:${SEG}\b(?:${NOTE_WORDS})\b|${SEG}versij|`
+  + String.raw`${SEG}\btake(?:\s+\d+)?\s*$|show\s+\d+\s*$|\d{4}\s*$)${SEG}$|(?:from|live|bonus track)\b.*$)`, 'iu');
+const BRACKET_NOTE = new RegExp(String.raw`\s*[([](?:(?:feat\.?|ft\.?|featuring|with|arr\.)\s[^)\]]*|`
+  + String.raw`[^)\]]*\b(?:${NOTE_WORDS})\b[^)\]]*|live(?:\s+(?:at|in|from)\b[^)\]]*)?)[)\]]\s*$`, 'iu');
+
 export function cleanTrackTitle(name) {
   let t = String(name ?? '').trim(), prev;
   do {
     prev = t;
-    t = t
-      .replace(/\s*[([](?:feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]\s*$/i, '')
-      .replace(/\s*[([][^)\]]*\bremaster(?:ed)?\b[^)\]]*[)\]]\s*$/i, '')
-      .replace(/\s+-\s+[^-]*\bremaster(?:ed)?\b.*$/i, '')
-      .replace(/\s+-\s+(?:from\s+(?:the\s+)?(?:film|movie|motion picture|musical|series|soundtrack)?\b|from\s+["“]|bonus\s+track\b|live\s+(?:at|in|from)\b).*$/i, '')
-      .replace(/\s+-\s+(?:radio edit|single version|album version|edit|mono|stereo|live|[^-]*\bversion|[^-]*\bmix)\s*$/i, '')
-      .trim();
+    t = t.replace(BRACKET_NOTE, '').replace(DASH_NOTE, '').trim();
   } while (t !== prev);
   return t;
 }

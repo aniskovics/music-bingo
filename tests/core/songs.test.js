@@ -118,6 +118,62 @@ test('film, soundtrack and bonus-track notes are removed, but real titles with a
   assert.equal(cleanTrackTitle('Ob-La-Di, Ob-La-Da'), 'Ob-La-Di, Ob-La-Da');
 });
 
+// Real titles from a 1690-song liked-songs export: every release note seen there.
+test('release notes after a dash are removed: remixes, live, acoustic, takes, recordings', () => {
+  const cases = {
+    'Heads Will Roll - A-Trak Remix': 'Heads Will Roll',
+    'Floor Gang - Remix': 'Floor Gang',
+    'Diamonds From Sierra Leone - Remix': 'Diamonds From Sierra Leone',
+    'Pursuit Of Happiness - Extended Steve Aoki Remix (Explicit)': 'Pursuit Of Happiness',
+    'Finesse - Remix; feat. Cardi B': 'Finesse',
+    'Get Ready - Steve Aoki Vocal Radio Edit': 'Get Ready',
+    'Ecuador - Original Radio Edit': 'Ecuador',
+    'Bohemian Rhapsody - Live Aid': 'Bohemian Rhapsody',
+    'Bitīt matos - Live @ Naba': 'Bitīt matos',
+    'Lamento - Ao Vivo': 'Lamento',
+    'Wolf In Sheep’s Clothing - Acoustic': 'Wolf In Sheep’s Clothing',
+    'Choo Choo (fg. III) - Instrumental': 'Choo Choo (fg. III)',
+    'Monk\'s Dream - Take 8': 'Monk\'s Dream',
+    'Spain - Composite Alternative Take': 'Spain',
+    'Lovesick Blues - Show 9': 'Lovesick Blues',
+    'Take Me Home, Country Roads - Rerecorded': 'Take Me Home, Country Roads',
+    'Don\'t Stop Me Now - …revisited': 'Don\'t Stop Me Now',
+    'Redbone - Mahogany Sessions': 'Redbone',
+    'Rolling In The Deep - Recorded At Spotify Studios NYC': 'Rolling In The Deep',
+    'Moves Like Jagger - Studio Recording From "The Voice" Performance': 'Moves Like Jagger',
+    'Koto Song - previously unreleased': 'Koto Song',
+    'Septītās debesis - Oriģinālversija': 'Septītās debesis',
+    'YMCA - Original Version 1978': 'YMCA',
+    'Rock You Like a Hurricane - 2011': 'Rock You Like a Hurricane',
+    'Générique - Bande originale du film "Ascenseur pour l\'échafaud"': 'Générique',
+    'Ain\'t Nobody (Loves Me Better) - Acoustic': 'Ain\'t Nobody (Loves Me Better)',
+    'Bombtrack - Live at 1st Avenue, Minneapolis, MN - April 1993': 'Bombtrack',
+  };
+  for (const [raw, clean] of Object.entries(cases)) assert.equal(cleanTrackTitle(raw), clean, raw);
+});
+
+test('release notes in brackets are removed, but bracketed parts of the title stay', () => {
+  const gone = {
+    'Get Lucky (Radio Edit) [feat. Pharrell Williams and Nile Rodgers]': 'Get Lucky',
+    'I Got a Woman (Single Version)': 'I Got a Woman',
+    'Titanium (Acoustic Version)': 'Titanium',
+    'Don\'t Let the Green Grass Fool You (Live)': 'Don\'t Let the Green Grass Fool You',
+    'Discipline 27-Ii / Children of the Sun (Live)': 'Discipline 27-Ii / Children of the Sun',
+    'Song Name (Explicit)': 'Song Name',
+    'Autumn Leaves (arr. V. Puce and D. Tenis)': 'Autumn Leaves',
+  };
+  for (const [raw, clean] of Object.entries(gone)) assert.equal(cleanTrackTitle(raw), clean, raw);
+  const kept = [
+    'Gonna Make You Sweat (Everybody Dance Now)', 'Nausicaä (Love Will Be Revealed)',
+    'I\'m Gonna Be (500 Miles)', 'Rocket Man (I Think It\'s Going To Be A Long Long Time)',
+    'Better Than Yourself (Criminal Mind Pt. 2)', 'Summertime (Part 1)', 'Copacabana (At the Copa)',
+    'Money Buy Drugs (Interlude)', 'Mego gambīts (Freestyle)', '(Get Your Kicks On) Route 66',
+    'B.O.B. - Bombs Over Baghdad', 'Rule #4 - Fish in a Birdcage', 'Pēc Mums - Vēl Ilgi Zeme Skums',
+    'Es brunete, es brunete - Kili kili kur', 'Live Is Life', 'Mambo No. 5 (a Little Bit of...)',
+  ];
+  for (const t of kept) assert.equal(cleanTrackTitle(t), t, t);
+});
+
 test('playlist links are understood in their common forms', () => {
   assert.equal(playlistId('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1a2b'), '37i9dQZF1DXcBWIGoYBM5M');
   assert.equal(playlistId('https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M'), '37i9dQZF1DXcBWIGoYBM5M');
