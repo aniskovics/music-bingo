@@ -80,6 +80,15 @@ test('the centre square says BINGO three times, rotated 45°, inside the square'
   assert.deepEqual(m.badCentres, []);
 });
 
+test('the centre square is inverted: black square, white BINGO, also in print', async () => {
+  await openPrint();
+  await page.media('print');
+  const c = await page.eval(() => [...document.querySelectorAll('.cell.centre')].map(e => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('.bingo3')).color]));
+  await page.media('screen');
+  assert.equal(c.length, 75);
+  assert.deepEqual([...new Set(c.map(x => x.join(' | ')))], ['rgb(0, 0, 0) | rgb(255, 255, 255)']);
+});
+
 test('squares are square', async () => {
   await openPrint({}, [0]);
   const r = await page.eval(() => [...document.querySelectorAll('.cell')].map(c => c.getBoundingClientRect()).map(b => Math.abs(b.width - b.height)));

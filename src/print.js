@@ -50,6 +50,7 @@ body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#000;backgrou
 .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:.35mm solid #000;border-left:.35mm solid #000}
 .cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;text-align:center;border-right:.35mm solid #000;border-bottom:.35mm solid #000;padding:1mm;overflow:hidden;position:relative}
 .cell .t{display:block;width:100%;font-size:10pt;line-height:1.12;font-weight:500;overflow-wrap:normal;hyphens:manual}
+.cell.centre{background:#000;color:#fff}
 .bingo3{transform:rotate(-45deg);display:flex;flex-direction:column;align-items:center;font-weight:800;font-size:10pt;line-height:1.1;letter-spacing:.06em}
 .host{width:210mm;min-height:297mm;padding:16mm 18mm;break-after:page;page-break-after:always}
 .host .ctop b{font-size:22pt}.meta{font-size:10pt;margin:0 0 6mm;color:#333}

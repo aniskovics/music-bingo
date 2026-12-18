@@ -378,6 +378,8 @@ test('a checked card fits every title on half a laptop screen', async () => {
   const m = await page.eval(measureCells, '#checkOut .card', 6.75);
   assert.equal(m.cells, 24);
   assert.deepEqual(m.overflow, []);
+  const c = await page.eval(() => { const e = document.querySelector('#checkOut .cell.centre'); return [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('.bingo3')).color]; });
+  assert.deepEqual(c, ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'], 'centre square inverted on screen too');
 });
 
 test('progress survives a reload', async () => {
