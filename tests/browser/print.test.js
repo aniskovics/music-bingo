@@ -89,6 +89,12 @@ test('the centre square is inverted: black square, white BINGO, also in print', 
   assert.deepEqual([...new Set(c.map(x => x.join(' | ')))], ['rgb(0, 0, 0) | rgb(255, 255, 255)']);
 });
 
+test('the cut line is a plain dashed line, with no scissors mark', async () => {
+  await openPrint();
+  const c = await page.eval(() => { const e = document.querySelector('.cut'); return { dashed: getComputedStyle(e).borderTopStyle, mark: getComputedStyle(e, '::before').content }; });
+  assert.deepEqual(c, { dashed: 'dashed', mark: 'none' });
+});
+
 test('squares are square', async () => {
   await openPrint({}, [0]);
   const r = await page.eval(() => [...document.querySelectorAll('.cell')].map(c => c.getBoundingClientRect()).map(b => Math.abs(b.width - b.height)));

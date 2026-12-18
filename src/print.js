@@ -42,7 +42,6 @@ body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#000;backgrou
 .pg{width:210mm;height:297mm;display:grid;grid-template:repeat(2,minmax(0,1fr))/minmax(0,1fr);position:relative;overflow:hidden;break-after:page;page-break-after:always}
 .slot{display:flex;align-items:center;justify-content:center;padding:8mm;overflow:hidden}
 .cut{position:absolute;left:0;right:0;top:50%;border-top:.25mm dashed #999}
-.cut::before{content:"✂";position:absolute;left:5mm;top:-2.4mm;font-size:12pt;line-height:1;color:#999;background:#fff;padding:0 1mm}
 .card{width:110mm}
 .ctop{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.6mm solid #000;padding-bottom:1.5mm;margin-bottom:3mm}
 .ctop b{font-size:24pt;font-weight:800;letter-spacing:-.02em;line-height:1}
