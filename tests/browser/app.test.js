@@ -58,7 +58,7 @@ const fakeDevices = () => page.eval(() => {
   window.copied = [];
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied.push(t); } }, configurable: true });
   window.printed = 0;
-  window.open = () => { window.printed++; return { document: { write() {}, close() {} } }; };
+  window.open = url => { window.printed++; window.printedUrl = url; return {}; };
 });
 // Songs chosen, both playlists made and the cards printed.
 async function prepared(width, height) {
@@ -274,6 +274,19 @@ test('an older copy of the same game does not roll back progress unless the host
   await page.eval(() => { window.confirm = () => false; });
   await openGame(file.text);
   assert.equal(await at(), 6, 'progress kept');
+});
+
+test('the card sheet opens as a page of its own, so Safari can save it as a PDF', async () => {
+  await songs();
+  await go('#print');
+  await fakeDevices();
+  for (const r of [0, 1]) { await click(`[data-copy="${r}"]`); await page.until(new Function(`return !!document.querySelector('[data-made="${r}"]')`)); await click(`[data-made="${r}"]`); }
+  await click('[data-print]');
+  const url = await page.eval(() => window.printedUrl);
+  assert.match(url, /^blob:/, 'a real address, not an empty window');
+  const html = await page.eval(u => fetch(u).then(r => r.text()), url);
+  assert.match(html, /^<!DOCTYPE html>/i);
+  assert.equal((html.match(/class="pg"/g) || []).length, 26, '25 cards per round, two per sheet, 2 rounds');
 });
 
 /* ---- 3 Game ---- */

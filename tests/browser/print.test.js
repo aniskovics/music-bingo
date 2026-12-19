@@ -45,7 +45,7 @@ test('every card of every round is printed, two per A4 sheet, plus a host sheet 
   assert.deepEqual(r.hosts, ['Host sheet · Round 1', 'Host sheet · Round 2', 'Host sheet · Round 3']);
 });
 
-test('sheets are exactly A4 and each card stays at least 6 mm clear of the cut line and edges', async () => {
+test('sheets are A4 (a hair short, for Safari) and each card stays at least 6 mm clear of the cut line and edges', async () => {
   await openPrint();
   const r = await page.eval(() => [...document.querySelectorAll('.pg')].map(pg => {
     const p = pg.getBoundingClientRect();
@@ -56,7 +56,7 @@ test('sheets are exactly A4 and each card stays at least 6 mm clear of the cut l
   }));
   for (const sheet of r) {
     assert.ok(Math.abs(sheet.w / MM - 210) < 0.5, `width ${sheet.w / MM} mm`);
-    assert.ok(Math.abs(sheet.h / MM - 297) < 0.5, `height ${sheet.h / MM} mm`);
+    assert.ok(sheet.h / MM >= 296 && sheet.h / MM < 297, `height ${sheet.h / MM} mm`);
     for (const g of sheet.gaps) assert.ok(g / MM >= 6, `card only ${(g / MM).toFixed(1)} mm from the cut`);
   }
 });
@@ -111,6 +111,17 @@ test('in a half-screen preview window the sheets shrink to fit, while printing s
   assert.equal(sheet, 210, 'printed sheet is 210 mm wide');
   const m = await page.eval(measureCells, '.card', 6.5);
   assert.deepEqual(m.overflow, []);
+});
+
+test('each sheet is a hair under A4 and its two halves are fixed, so Safari keeps one sheet per page with cards centred', async () => {
+  await openPrint();
+  const r = await page.eval(() => {
+    const mm = px => px * 25.4 / 96, g = document.querySelector('.pg').getBoundingClientRect();
+    const halves = [...document.querySelector('.pg').querySelectorAll('.slot')].map(s => { const b = s.getBoundingClientRect(), c = s.querySelector('.card').getBoundingClientRect(); return { h: Math.round(mm(b.height) * 10) / 10, gap: Math.abs((c.top - b.top) - (b.bottom - c.bottom)) < 1, pos: getComputedStyle(s).position }; });
+    return { sheet: mm(g.height) < 297 && mm(g.height) >= 296, halves };
+  });
+  assert.equal(r.sheet, true);
+  for (const h of r.halves) { assert.equal(h.pos, 'absolute'); assert.equal(h.gap, true, 'card centred top to bottom'); }
 });
 
 test('squares are square', async () => {

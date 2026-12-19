@@ -39,8 +39,11 @@ const PRINT_CSS = `
 @page{size:A4 portrait;margin:0}
 *{box-sizing:border-box}html,body{margin:0;padding:0}
 body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#000;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pg{width:210mm;height:297mm;display:grid;grid-template:repeat(2,minmax(0,1fr))/minmax(0,1fr);position:relative;overflow:hidden;break-after:page;page-break-after:always}
-.slot{display:flex;align-items:center;justify-content:center;padding:8mm;overflow:hidden}
+/* A hair under A4: Safari otherwise pushes each sheet over a page and adds a blank one. Halves are placed
+   explicitly so the cards stay centred in every browser. */
+.pg{width:210mm;height:296.5mm;position:relative;overflow:hidden;break-after:page;page-break-after:always}
+.slot{position:absolute;left:0;right:0;height:50%;display:flex;align-items:center;justify-content:center;padding:8mm;overflow:hidden}
+.slot+.slot{top:50%}.slot:first-child{top:0}
 .cut{position:absolute;left:0;right:0;top:50%;border-top:.25mm dashed #999}
 .card{width:110mm}
 .ctop{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.6mm solid #000;padding-bottom:1.5mm;margin-bottom:3mm}
@@ -51,7 +54,7 @@ body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#000;backgrou
 .cell .t{display:block;width:100%;font-size:10pt;line-height:1.12;font-weight:500;overflow-wrap:normal;hyphens:manual}
 .cell.centre{background:#000;color:#fff}
 .bingo3{transform:rotate(-45deg);display:flex;flex-direction:column;align-items:center;font-weight:800;font-size:10pt;line-height:1.1;letter-spacing:.06em}
-.host{width:210mm;min-height:297mm;padding:16mm 18mm;break-after:page;page-break-after:always}
+.host{width:210mm;min-height:296.5mm;padding:16mm 18mm;break-after:page;page-break-after:always}
 .host .ctop b{font-size:22pt}.meta{font-size:10pt;margin:0 0 6mm;color:#333}
 .host ol{columns:2;column-gap:10mm;margin:0;padding-left:8mm;font-size:10pt}
 .host li{break-inside:avoid;padding:1.3mm 0;border-bottom:.2mm solid #ccc}

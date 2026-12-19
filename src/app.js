@@ -133,10 +133,10 @@ async function copy(r) {
   render();
 }
 function print() {
-  const w = window.open('', '_blank');
-  if (!w) { toast('The browser blocked the print window. Allow pop-ups for this page.'); return; }
-  w.document.write(printDocument(state, rounds()));
-  w.document.close();
+  // A page with its own address (not an empty window), so every browser can print or save it as a PDF.
+  const url = URL.createObjectURL(new Blob([printDocument(state, rounds())], { type: 'text/html' }));
+  const w = window.open(url, '_blank');
+  if (!w) { URL.revokeObjectURL(url); toast('The browser blocked the print window. Allow pop-ups for this page.'); return; }
   setPrep({ opened: true });
   if (!state.locked) act({ type: 'lock' });
   render();
