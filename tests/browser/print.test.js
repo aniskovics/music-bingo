@@ -95,6 +95,24 @@ test('the cut line is a plain dashed line, with no scissors mark', async () => {
   assert.deepEqual(c, { dashed: 'dashed', mark: 'none' });
 });
 
+test('in a half-screen preview window the sheets shrink to fit, while printing stays at 100%', async () => {
+  await openPrint();
+  const printed = await page.eval(() => [...document.querySelectorAll('.cell .t')].map(t => t.style.fontSize));
+  // The same sheet opened as the app opens it: a screen window at default laptop scaling, half a screen wide.
+  await page.media('screen');
+  await page.size(716, 690);
+  await page.goto(server.url + '/print.html');
+  await page.until(() => document.body.dataset.fitted === '1');
+  const view = await page.eval(() => { const g = document.querySelector('.pg').getBoundingClientRect(); return { sideways: document.documentElement.scrollWidth > innerWidth, whole: g.left >= 0 && g.right <= innerWidth }; });
+  assert.deepEqual(view, { sideways: false, whole: true });
+  assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.cell .t')].map(t => t.style.fontSize)), printed, 'titles fitted the same as for print');
+  await page.media('print');
+  const sheet = await page.eval(() => { const g = document.querySelector('.pg').getBoundingClientRect(); return Math.round(g.width * 25.4 / 96); });
+  assert.equal(sheet, 210, 'printed sheet is 210 mm wide');
+  const m = await page.eval(measureCells, '.card', 6.5);
+  assert.deepEqual(m.overflow, []);
+});
+
 test('squares are square', async () => {
   await openPrint({}, [0]);
   const r = await page.eval(() => [...document.querySelectorAll('.cell')].map(c => c.getBoundingClientRect()).map(b => Math.abs(b.width - b.height)));

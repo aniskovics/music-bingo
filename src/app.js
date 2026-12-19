@@ -231,7 +231,8 @@ function Game() {
       <h2>Bingo</h2>
       <div class="wins" id="wins">${[...Array(state.prizes)].map((_, i) => `<span class="${valid[i] ? 'got' : ''}">${valid[i] ? `Card ${valid[i].card}` : `Winner ${i + 1}`}</span>`).join('')}</div>
       <label for="checkNo">Bingo called? Pause Spotify, then enter the card number</label>
-      <input id="checkNo" class="mid" type="number" min="1" inputmode="numeric" placeholder="Card no." value="${esc(checking)}">
+      <div class="checkrow"><input id="checkNo" class="mid" type="number" min="1" inputmode="numeric" placeholder="Card no." value="${esc(checking)}">
+        ${checking ? '<button type="button" class="link" id="closeCheck">Back to the songs</button>' : ''}</div>
       <div id="checkOut">${checkResult(x)}</div>
       ${x.winners.length ? `<p class="hint">Wrong winner? ${x.winners.map(w => `<button type="button" class="link" data-unconfirm="${w.card}">remove card ${w.card}</button>`).join(', ')}</p>` : ''}
     </section>
@@ -341,7 +342,8 @@ document.addEventListener('click', e => {
   if (id === 'backToNow') showAll = false;
   if (d.mark) { act({ type: 'mark', step: +d.mark, skipped: !entries()[+d.mark - 1]?.skipped }); render(); return; }
   if (d.jump && !t.matches('button')) { jump(+d.jump); showAll = false; }
-  if (d.confirm) { act({ type: 'confirm', card: +d.confirm }); checking = ''; }
+  if (d.confirm) { act({ type: 'confirm', card: +d.confirm }); checking = ''; scrollTo(0, 0); }
+  if (id === 'closeCheck') { checking = ''; scrollTo(0, 0); }
   if (d.unconfirm) act({ type: 'unconfirm', card: +d.unconfirm });
   if (id === 'nextRound' || d.round) { act({ type: 'round', index: id === 'nextRound' ? state.current + 1 : +d.round }); checking = ''; showAll = false; scrollTo(0, 0); }
   render();
@@ -363,8 +365,11 @@ document.addEventListener('change', e => {
 
 document.addEventListener('input', e => {
   if (e.target.id !== 'checkNo') return;
+  const was = checking;
   checking = e.target.value;
   render();
+  // Bring the Bingo section up under the tabs, so the card and Confirm winner are in view.
+  if (!was && checking) document.querySelector('.bingo-sec')?.scrollIntoView({ block: 'start' });
 });
 
 // The whole Songs step accepts a dropped file.

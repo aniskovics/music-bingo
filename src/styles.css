@@ -150,3 +150,31 @@ input#checkNo.mid{font-size:24px;height:48px}
 .gamefile .link{font-size:13px}
 .gamefile label.link{text-decoration:underline;cursor:pointer}
 .gamefile .link{white-space:nowrap}
+
+/* Checking a card: the Bingo section scrolls up under the tabs, and the card fits the screen height. */
+.bingo-sec{scroll-margin-top:56px;min-height:calc(100vh - 56px)}
+.checkcard{max-width:min(420px,calc(100vh - 345px));min-width:300px}
+#checkOut .verdict{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
+.checkrow{display:flex;align-items:center;gap:16px}
+.checkrow .link{font-size:14px}
+
+/* Default display scaling on a 13–14" laptop gives a shorter window: same layout, tighter. */
+@media (max-height:800px){
+  nav a{min-height:44px}
+  .bingo-sec{scroll-margin-top:48px;min-height:calc(100vh - 48px)}
+  .ghead{padding-bottom:6px}.ghead h2{font-size:24px}
+  .window{margin:8px 0}
+  .window li{padding:2px 10px}
+  .window .tt small{font-size:12px}
+  .window li.now,.window li.now:hover{padding-block:8px}
+  .window li.now .tt b{font-size:20px}
+  .allink{margin:-2px 0 8px}
+  .arrow,.arrows button{min-height:52px}
+  .bingo-sec{margin-top:12px;padding-top:10px}
+  .bingo-sec h2{float:left;margin:6px 14px 0 0}
+  .wins{margin:0 0 10px}
+  .wins span{padding:6px}
+  input#checkNo.mid{height:44px}
+  .checkcard{max-width:min(420px,calc(100vh - 325px))}
+  #checkOut .verdict{padding-block:6px}
+}

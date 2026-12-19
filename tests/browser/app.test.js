@@ -360,26 +360,65 @@ test('checking a card: no line yet, or a line in the accent with Confirm winner;
   assert.match(await text('#host'), /Before Round 2/);
 });
 
-test('on half a laptop screen the game fits: song window, Next and the card box without sideways scrolling', async () => {
-  await prepared(720, 820);
-  await click('#startBtn');
-  for (let i = 0; i < 5; i++) await key('ArrowRight');
-  const r = await page.eval(() => {
-    const vis = sel => { const b = document.querySelector(sel).getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; };
-    return { now: vis('#songWindow .now'), next: vis('#nextBtn'), check: vis('#checkNo'), wide: document.documentElement.scrollWidth > innerWidth };
+// Half of a MacBook screen beside Spotify, at the display settings people use:
+// default scaling with the Dock showing (smallest), default, and "More Space".
+const LAPTOPS = [[716, 690, 'default, Dock showing'], [716, 760, 'default'], [840, 875, 'More Space']];
+const inView = sels => page.eval(sels => {
+  const nav = document.querySelector('header').getBoundingClientRect().bottom;
+  return Object.fromEntries(sels.map(s => { const e = document.querySelector(s); const b = e?.getBoundingClientRect(); return [s, !!b && b.top >= nav - 1 && b.bottom <= innerHeight && b.right <= innerWidth]; }));
+}, sels);
+const typeCard = n => page.eval(n => { const i = document.getElementById('checkNo'); i.value = n; i.dispatchEvent(new Event('input', { bubbles: true })); }, String(n));
+// A card with a line in round 1: play songs until card 1 has one.
+async function cardWithLine() {
+  for (let i = 0; i < 40; i++) {
+    const has = await page.eval(async () => { const C = await import('/src/core.js'); const s = C.loadFrom(localStorage); const c = C.cardsFor(s, 0)[0]; const played = new Set(s.play[0].played.filter(e => !e.skipped).map(e => e.song)); return C.lineResult(c, played).lines > 0; });
+    if (has) return 1;
+    await key('ArrowRight');
+  }
+  throw new Error('card 1 never got a line');
+}
+
+for (const [w, h, label] of LAPTOPS) {
+  test(`on half a laptop screen (${label}, ${w}×${h}) the game fits: song window, Next and the card box, no sideways scrolling`, async () => {
+    await prepared(w, h);
+    await click('#startBtn');
+    for (let i = 0; i < 5; i++) await key('ArrowRight');
+    assert.deepEqual(await inView(['#songWindow .now', '#nextBtn', '#checkNo']), { '#songWindow .now': true, '#nextBtn': true, '#checkNo': true });
+    assert.equal(await page.eval(() => document.documentElement.scrollWidth > innerWidth), false);
   });
-  assert.deepEqual(r, { now: true, next: true, check: true, wide: false });
+
+  test(`on half a laptop screen (${label}) a checked card is shown whole, with its verdict and Confirm winner`, async () => {
+    await prepared(w, h);
+    await click('#startBtn');
+    const n = await cardWithLine();
+    await typeCard(n);
+    await new Promise(r => setTimeout(r, 200));
+    assert.deepEqual(await inView(['#checkNo', '#checkOut .verdict', '#confirmBtn', '#checkOut .card']),
+      { '#checkNo': true, '#checkOut .verdict': true, '#confirmBtn': true, '#checkOut .card': true });
+    const m = await page.eval(measureCells, '#checkOut .card', 6.75);
+    assert.equal(m.cells, 24);
+    assert.deepEqual(m.overflow, [], 'every title fits its square');
+  });
+}
+
+test('after checking a card, Back to the songs and Confirm winner both return to the song window', async () => {
+  await prepared(716, 690);
+  await click('#startBtn');
+  await typeCard(5);
+  await click('#closeCheck');
+  assert.equal(await text('#checkNo') ?? '', '');
+  assert.deepEqual(await inView(['#songWindow .now', '#nextBtn']), { '#songWindow .now': true, '#nextBtn': true });
+  await typeCard(await cardWithLine());
+  await click('#confirmBtn');
+  assert.deepEqual(await inView(['#songWindow .now', '#nextBtn']), { '#songWindow .now': true, '#nextBtn': true });
 });
 
-test('a checked card fits every title on half a laptop screen', async () => {
-  await prepared(720, 820);
+test('the centre square of a checked card is inverted on screen too', async () => {
+  await prepared();
   await click('#startBtn');
-  await page.eval(() => { const i = document.getElementById('checkNo'); i.value = '1'; i.dispatchEvent(new Event('input', { bubbles: true })); });
-  const m = await page.eval(measureCells, '#checkOut .card', 6.75);
-  assert.equal(m.cells, 24);
-  assert.deepEqual(m.overflow, []);
+  await typeCard(1);
   const c = await page.eval(() => { const e = document.querySelector('#checkOut .cell.centre'); return [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('.bingo3')).color]; });
-  assert.deepEqual(c, ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'], 'centre square inverted on screen too');
+  assert.deepEqual(c, ['rgb(0, 0, 0)', 'rgb(255, 255, 255)']);
 });
 
 test('progress survives a reload', async () => {

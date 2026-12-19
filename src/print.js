@@ -60,6 +60,7 @@ body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#000;backgrou
 .bar{position:sticky;top:0;background:#fff;border-bottom:.5mm solid #000;padding:10px 16px;font:14px/1.4 "Helvetica Neue",Arial,sans-serif;display:flex;gap:16px;align-items:center;flex-wrap:wrap;z-index:9}
 .bar button{font:700 14px "Helvetica Neue",Arial,sans-serif;padding:10px 20px;border:0;background:#000;color:#fff;cursor:pointer}
 @media screen{body{background:#e5e5e5}.pg,.host{background:#fff;margin:16px auto}}
+@media screen{body{zoom:var(--view,1)}}
 @media print{.bar{display:none}}`;
 
 // The whole printable document: cards two per A4 sheet with a cut line, then a host sheet per round.
@@ -79,6 +80,9 @@ export function printDocument(state, rounds) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Music bingo · cards</title><style>${PRINT_CSS}</style></head><body>
 <div class="bar"><button onclick="print()">Print</button><span>A4 portrait · scale 100% (Actual size) · margins None · cut along the dashed line</span></div>
 ${pages.join('\n')}
-<script>(${fitCells.toString()})(document, 8 * 96 / 72 * 0.8125); document.body.dataset.fitted = '1';</script>
+<script>(${fitCells.toString()})(document, 8 * 96 / 72 * 0.8125); document.body.dataset.fitted = '1';
+// On screen only: shrink the preview so whole A4 sheets fit a narrow window. Printing is untouched.
+const fitView = () => document.body.style.setProperty('--view', Math.min(1, (innerWidth - 24) / (210 * 96 / 25.4)));
+fitView(); addEventListener('resize', fitView);</script>
 </body></html>`;
 }
